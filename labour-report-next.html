@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Labour Operations | GTL</title>
 <link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./circuit-dashboard.css">
+<script>
+if(new URLSearchParams(location.search).get('from')==='circuit') {
+  if(!location.hash) document.documentElement.dataset.circuitArrival='';
+  document.addEventListener('DOMContentLoaded',()=>{
+    const back=document.querySelector('header a');
+    back.href='./index.html?view=circuit';
+    back.textContent='← Back to Dashboard';
+  });
+}
+</script>
 <style>
 :root{font:13px/1.35 Calibri,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;color:#142844;background:#edf3f8}*{box-sizing:border-box}body{margin:0}
 header{background:#142844;color:#fff;border-bottom:4px solid #24b4a4}header div,main{width:100%;min-width:0;margin:0}

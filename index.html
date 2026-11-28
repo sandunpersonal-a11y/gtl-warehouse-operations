@@ -3,6 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#112741">
+<link rel="stylesheet" href="./circuit-dashboard.css">
+<script>
+if(new URLSearchParams(location.search).get('view')==='circuit')document.documentElement.dataset.costCircuit='';
+</script>
 
 
 <link rel="manifest" href="./manifest.webmanifest?v=job-costing">
@@ -1034,7 +1038,7 @@ html.guest-dashboard :is(#openCosts,.costing-report-links,#monthlyCosts,#combine
 
 </style>
 <header class="dashboard-header"><div class="job-header-actions"><div class="header-scope"><label><span>Customer</span><select id="customer"></select></label>
-<label><span>Job</span><select id="job"></select></label></div><div class="costing-report-links"><button id="openCosts" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h2m4 0h2m-8 4h2m4 0h2"/></svg>Job Costing</button><a href="./labour-report-next.html">Labour Report</a></div><p id="payrollSession" role="status"></p><button id="payrollSignIn" type="button">Management Login</button><button id="payrollSignOut" type="button" hidden>Sign out</button></div><div class="dashboard-title"><img class="gtl-header-logo" src="./logo-header.png?v=golden-cost-logo" width="512" height="460" alt="GTL Job Costing"><div><p class="dashboard-brand">Global Transportation and PVT LTD</p><h1>Warehouse Operations &amp; Job Costing</h1><small>Vehicle turnaround, crew hours and job costs</small></div></div>
+<label><span>Job</span><select id="job"></select></label></div><div class="costing-report-links"><button id="openCosts" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h2m4 0h2m-8 4h2m4 0h2"/></svg>Job Costing</button><a href="./labour-report-next.html">Labour Report</a><a href="./index.html?view=circuit">Cost Circuit</a></div><p id="payrollSession" role="status"></p><button id="payrollSignIn" type="button">Management Login</button><button id="payrollSignOut" type="button" hidden>Sign out</button></div><div class="dashboard-title"><img class="gtl-header-logo" src="./logo-header.png?v=golden-cost-logo" width="512" height="460" alt="GTL Job Costing"><div><p class="dashboard-brand">Global Transportation and PVT LTD</p><h1>Warehouse Operations &amp; Job Costing</h1><small>Vehicle turnaround, crew hours and job costs</small></div></div>
 <section class="panel filters" aria-label="Dashboard filters">
 <label>Month<input id="monthFilter" type="month"></label>
 <label>Week<select id="week"></select></label>
@@ -1047,6 +1051,7 @@ html.guest-dashboard :is(#openCosts,.costing-report-links,#monthlyCosts,#combine
 </section>
 </header>
 <main>
+<section id="costCircuit" aria-labelledby="costCircuitTitle" hidden></section>
 <section id="guestOperations" hidden aria-label="Operations summary"></section>
 <p id="range" class="muted" aria-live="polite"></p>
 <section id="monthlyCosts" aria-labelledby="monthlyCostsHeading" hidden></section>
@@ -3973,5 +3978,12 @@ if(window.isSecureContext && location.protocol!=='file:' && 'serviceWorker' in n
 }
 </script>
 <script src="./monthly-cost-interactions.js"></script>
+<script>
+if('costCircuit' in document.documentElement.dataset){
+  const circuitScript=document.createElement('script');
+  circuitScript.src='./circuit-costs.js';
+  document.body.append(circuitScript);
+}
+</script>
 </body>
 </html>
