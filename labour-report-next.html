@@ -15,6 +15,11 @@ header div{display:flex;align-items:center;justify-content:space-between;gap:12p
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.metric strong{display:block;font-size:1.45rem;font-variant-numeric:tabular-nums}
 .controls>*{min-width:0;max-width:100%}.controls input{min-width:0}.controls{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:10px 0}label{display:grid;gap:3px;font-weight:700}
 input,select,button{font:inherit;color:inherit;padding:6px 9px;border:1px solid #a6bbcf;border-radius:6px;background:#fff;max-width:100%}
+button,header a{font-size:.8rem;font-weight:700;line-height:1.25}
+button{min-height:29px;padding:4px 8px}
+header a{display:inline-flex;align-items:center;min-height:29px;padding:4px 8px;border:1px solid #b6d5ef;border-radius:6px;background:#e9f3fd;color:#15416b;text-decoration:none}
+input[type="file"]::file-selector-button{font:inherit;font-size:.8rem;font-weight:700;padding:4px 8px;border:1px solid #b6d5ef;border-radius:4px;background:#e9f3fd;color:#15416b;cursor:pointer}
+
 :focus-visible{outline:3px solid #218482;outline-offset:2px}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}.primary{background:#142844;color:#fff}.muted{color:#52677b}
 .scroll{max-width:100%;overflow:auto;margin-top:10px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:7px 9px;border-bottom:1px solid #dde8f2;text-align:left}th{background:#edf4f9}tr:nth-child(even) td{background:#f7fafd}
 dialog{width:min(510px,calc(100vw - 26px));max-height:88vh;overflow:auto;border:1px solid #a6bbcf;border-radius:12px;color:#142844}dialog::backdrop{background:#101f35a0}
