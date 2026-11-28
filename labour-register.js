@@ -20,6 +20,7 @@
   let page = 0;
   let reportMonth = '';
   let role = '';
+  let rateScopes = false;
   let loadVersion = 0;
   let pending = null;
   let filteredRows = [];
@@ -32,7 +33,14 @@
   const sriLankaTime = new Intl.DateTimeFormat('en-LK',{timeZone:'Asia/Colombo',dateStyle:'medium',timeStyle:'short'});
   const localMonths = new Map();
   let rates = new Map();
-  const keys = row => JSON.stringify([row.agent,row.vehicleType,row.direction]);
+  const keys = row => JSON.stringify([row.agent,row.vehicleType,row.direction,row.department??'',row.customer??'']);
+  function applicableRate(row) {
+    const {agent,vehicleType,direction,account,customer} = row;
+    const base = {agent,vehicleType,direction};
+    return (account&&customer ? rates.get(keys({...base,department:account,customer})) : undefined)
+      ?? (account ? rates.get(keys({...base,department:account})) : undefined)
+      ?? rates.get(keys(base));
+  }
   const hourText = new Intl.NumberFormat('en-LK',{minimumFractionDigits:1,maximumFractionDigits:2});
   const currency = new Intl.NumberFormat('en-LK',{style:'currency',currency:'LKR'});
   const elapsed = row => (Date.parse(row.end+'Z')-Date.parse(row.start+'Z'))/3600000;
@@ -59,13 +67,16 @@
       const name = shortCustomer(customer);
       labels.set(name,(labels.get(name)??0)+1);
     }
-    select.replaceChildren(new Option(account?'All customers':'Select a department',''),...customers.map(customer=>{
+    const options = customers.length===1 ? [] : [
+      new Option(customers.length>1?'All customers':account?'No customers':'Select a department','')
+    ];
+    select.replaceChildren(...options,...customers.map(customer=>{
       const name = shortCustomer(customer);
       const option = new Option(labels.get(name)>1?customer:name,customer);
       option.title = customer;
       return option;
     }));
-    select.value = '';
+    select.value = customers.length===1?customers[0]:'';
     select.disabled = !customers.length;
   }
 
@@ -111,7 +122,7 @@
       count[row.direction]++;
       time[row.direction] += rowHours;
       if (row.agent) {
-        const rate = rates.get(keys(row));
+        const rate = applicableRate(row);
         if (rate === undefined) missing++;
         else cost += Math.round(rate*100);
       }
@@ -257,14 +268,35 @@
     el('next').disabled = first + visible.length >= matches.length;
   }
 
+  const rateDirections = direction => direction==='both'?['loading','unloading']:[direction];
+
+  function currentRateScope() {
+    const scope = el('rateScope');
+    const department = el('account').value;
+    const customer = el('customerFilter').value;
+    scope.options[1].disabled = !rateScopes || !department;
+    scope.options[2].disabled = !rateScopes || !department || !customer;
+    if (scope.selectedOptions[0]?.disabled) scope.value = 'default';
+    const target = {
+      department:scope.value==='default'?'':department,
+      customer:scope.value==='customer'?customer:''
+    };
+    el('rateScopeLabel').textContent = target.department
+      ? 'Applies to '+target.department+(target.customer?' · '+shortCustomer(target.customer):'')
+      : rateScopes ? 'Default for accounts without an override.' : 'Default rate. Department and customer overrides require the shared rate setup.';
+    return target;
+  }
+
   function refreshRateFields() {
     const agent = el('rateAgent').value;
     const previousType = el('rateVehicle').value;
     const types = [...new Set(operations.filter(row=>row.agent===agent).map(row=>row.vehicleType).filter(Boolean))].sort();
     el('rateVehicle').replaceChildren(...types.map(type=>new Option(labourVehicleLabel(type),type)));
     if (types.includes(previousType)) el('rateVehicle').value = previousType;
-    const rate = rates.get(keys({agent,vehicleType:el('rateVehicle').value,direction:el('rateDirection').value}));
-    el('rateAmount').value = rate ?? '';
+    const vehicleType = el('rateVehicle').value;
+    const scope = currentRateScope();
+    const selected = rateDirections(el('rateDirection').value).map(direction=>rates.get(keys({agent,vehicleType,direction,...scope})));
+    el('rateAmount').value = selected.every(rate=>rate===selected[0]) ? selected[0]??'' : '';
   }
 
   function showMonth(month, rows, nextRates) {
@@ -318,7 +350,8 @@
           return;
         }
       }
-      const monthlyRates = new Map(shared.rates.map(row=>[keys({agent:row.agent,vehicleType:row.vehicle_type,direction:row.direction}),Number(row.amount)]));
+      rateScopes = shared.rateScopes;
+      const monthlyRates = new Map(shared.rates.map(row=>[keys({agent:row.agent,vehicleType:row.vehicle_type,direction:row.direction,department:row.department,customer:row.customer}),Number(row.amount)]));
       if (local) local.rates = monthlyRates;
       showMonth(month,local?.operations??shared.upload?.operations??[],monthlyRates);
       if (shared.upload) {
@@ -403,16 +436,20 @@
     const agent = el('rateAgent').value;
     const vehicleType = el('rateVehicle').value;
     const direction = el('rateDirection').value;
-    if (!agent || !vehicleType || !Number.isFinite(amount) || amount<0) return;
+    if (!agent || !vehicleType || !['loading','unloading','both'].includes(direction) || !Number.isFinite(amount) || amount<0) return;
+    const scope = currentRateScope();
+    const changes = rateDirections(direction).map(operation=>({
+      month,agent,vehicle_type:vehicleType,direction:operation,amount,...(rateScopes?scope:{})
+    }));
     const submit = event.submitter;
     if (submit) submit.disabled = true;
     try {
-      const {error} = await labourClient.from('gtl_labour_agency_rates').upsert({month,agent,vehicle_type:vehicleType,direction,amount});
+      const {error} = await labourClient.from('gtl_labour_agency_rates').upsert(changes);
       if (error) throw error;
       if (reportMonth===month) {
-        rates.set(keys({agent,vehicleType,direction}),amount);
+        for (const change of changes) rates.set(keys({agent,vehicleType,direction:change.direction,...scope}),amount);
         render();
-        el('rateStatus').textContent = 'Shared rate saved for '+month+'.';
+        el('rateStatus').textContent = (direction==='both'?'Loading and Unloading rates saved for ':'Shared rate saved for ')+month+'.';
       }
     } catch (error) {
       el('rateStatus').textContent = 'Could not save rate: '+error.message;
@@ -562,7 +599,7 @@
   el('departmentReport').addEventListener('close',stopReportSpeech);
   speech?.addEventListener('voiceschanged',refreshSpeechControl);
 
-  for (const id of ['rateAgent','rateVehicle','rateDirection']) el(id).addEventListener('change',refreshRateFields);
+  for (const id of ['rateAgent','rateVehicle','rateDirection','rateScope']) el(id).addEventListener('change',refreshRateFields);
   for (const id of ['monthName','monthYear']) el(id).addEventListener('change',()=>void openMonth());
   el('loadMonth').addEventListener('click',()=>void openMonth());
   const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit'}).formatToParts();
@@ -575,6 +612,7 @@
   for (const id of ['query','account','customerFilter','direction','source']) {
     el(id).addEventListener(id === 'query' ? 'input' : 'change',() => {
       if (id==='account') refreshCustomers();
+      if (id==='account' || id==='customerFilter') refreshRateFields();
       page = 0;
       render();
     });

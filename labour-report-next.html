@@ -6,18 +6,18 @@
 <title>Labour Operations | GTL</title>
 <link rel="icon" href="./icon-192.png">
 <style>
-:root{font:15px/1.5 Calibri,"Segoe UI",system-ui,sans-serif;color:#142844;background:#edf3f8}*{box-sizing:border-box}body{margin:0}
+:root{font:13px/1.35 Calibri,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;color:#142844;background:#edf3f8}*{box-sizing:border-box}body{margin:0}
 header{background:#142844;color:#fff;border-bottom:4px solid #24b4a4}header div,main{width:100%;min-width:0;margin:0}
-header div{padding:18px clamp(12px,2vw,26px)}
-main{padding-block:14px;padding-inline:clamp(8px,2vw,32px)}
-header div{display:flex;align-items:center;justify-content:space-between;gap:12px}header a{color:#fff}h1,h2,p{margin:0}h1{font-size:1.55rem}h2{font-size:1.14rem}
-[hidden]{display:none!important}main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.panel,.metric{background:#fff;border:1px solid #cfdeeb;border-radius:10px;padding:14px}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.metric strong{display:block;font-size:1.45rem;font-variant-numeric:tabular-nums}
-.controls>*{min-width:0;max-width:100%}.controls input{min-width:0}.controls{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:10px 0}label{display:grid;gap:3px;font-weight:700}
-input,select,button{font:inherit;color:inherit;padding:6px 9px;border:1px solid #a6bbcf;border-radius:6px;background:#fff;max-width:100%}
-button,header a{font-size:.8rem;font-weight:700;line-height:1.25}
-button{min-height:29px;padding:4px 8px}
-header a{display:inline-flex;align-items:center;min-height:29px;padding:4px 8px;border:1px solid #b6d5ef;border-radius:6px;background:#e9f3fd;color:#15416b;text-decoration:none}
+header div{padding:9px clamp(12px,2vw,26px)}
+main{padding-block:8px;padding-inline:clamp(8px,2vw,32px)}
+header div{display:flex;align-items:center;justify-content:space-between;gap:12px}header a{color:#fff}h1,h2,p{margin:0}h1{font-size:1.35rem}h2{font-size:1rem}
+[hidden]{display:none!important}main{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}.panel,.metric{background:#fff;border:1px solid #cfdeeb;border-radius:8px;padding:9px 12px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.metric strong{display:block;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.controls>*{min-width:0;max-width:100%}.controls input{min-width:0}.controls{display:flex;align-items:end;flex-wrap:wrap;gap:6px;margin:6px 0}label{display:grid;gap:3px;font-weight:700}
+input,select,button{font:inherit;font-size:12px;line-height:16px;min-height:28px;color:inherit;padding:4px 7px;border:1px solid #a6bbcf;border-radius:6px;background:#fff;max-width:100%}
+button,header a{font-size:11px;font-weight:700;line-height:15px}
+button{-webkit-appearance:none;appearance:none;min-height:28px;padding:3px 7px}
+header a{display:inline-flex;align-items:center;min-height:28px;padding:4px 8px;border:1px solid #b6d5ef;border-radius:6px;background:#e9f3fd;color:#15416b;text-decoration:none}
 input[type="file"]::file-selector-button{font:inherit;font-size:.8rem;font-weight:700;padding:4px 8px;border:1px solid #b6d5ef;border-radius:4px;background:#e9f3fd;color:#15416b;cursor:pointer}
 
 :focus-visible{outline:3px solid #218482;outline-offset:2px}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}.primary{background:#142844;color:#fff}.muted{color:#52677b}
@@ -25,7 +25,7 @@ input[type="file"]::file-selector-button{font:inherit;font-size:.8rem;font-weigh
 dialog{width:min(510px,calc(100vw - 26px));max-height:88vh;overflow:auto;border:1px solid #a6bbcf;border-radius:12px;color:#142844}dialog::backdrop{background:#101f35a0}
 dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 13px}dd{margin:0;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:reveal .2s ease-out both}@keyframes reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
-.metrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.metric{border-top:3px solid #188c88}.metric span{display:block;margin-top:4px;color:#52677b;font-size:.84rem}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.metric{border-top:3px solid #188c88}.metric span{display:block;margin-top:2px;color:#52677b;font-size:.84rem}
 .direction-reports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(max-width:720px){.direction-reports{grid-template-columns:minmax(0,1fr)}}
 .direction-report{--direction:#317aa6;min-width:0;padding:0;overflow:hidden}
@@ -39,8 +39,10 @@ dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 1
 .direction-body{padding:9px 12px 12px}
 .direction-report h3{font-size:.88rem;margin:0 0 6px}
 .direction-chart-heading,.direction-chart-row{display:grid;grid-template-columns:7.25rem 5.75rem minmax(0,1fr);align-items:center;gap:8px;padding-inline:8px}
-.direction-chart-heading{font-size:.72rem;font-weight:700;color:#52677b;padding-block:4px}
-.direction-chart-heading span:nth-child(2){text-align:center;white-space:nowrap}
+.direction-chart-heading{padding-block:4px}
+.direction-chart-heading span{justify-self:start;padding:2px 5px;border:1px solid #c1d5e7;border-radius:4px;background:#e5eff8;color:#193e5d;font-size:.72rem;font-weight:750;line-height:1.2;white-space:nowrap}
+.direction-chart-heading span:nth-child(2){justify-self:center}
+@media(max-width:420px){.direction-chart-heading span{padding-inline:3px}}
 .direction-chart-row{margin:4px 0;padding-block:4px;border-radius:5px;background:#f5f8fb}
 .direction-chart-row>span{font-size:.82rem;font-weight:700;white-space:nowrap}
 .direction-vehicle-count{justify-self:center;min-width:3ch;text-align:center;padding:0 5px;border-radius:4px;background:#e0ebf7;color:#193e5d;font-variant-numeric:tabular-nums}
@@ -61,7 +63,7 @@ dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 1
 .department-scope{display:flex;align-items:end;gap:10px;flex:1 1 345px;min-width:0;max-width:100%}
 .department-scope>label:first-child{flex:0 1 165px;min-width:0}
 .customer-context{display:grid;gap:3px;min-width:0;flex:1}
-.customer-context select{width:100%;min-width:0;min-height:35px}
+.customer-context select{width:100%;min-width:0;min-height:28px}
 .department-summary{border-inline-start:4px solid #188c88}
 .department-summary p{margin-top:6px}
 #departmentReport{width:min(640px,calc(100vw - 26px))}
@@ -88,6 +90,9 @@ main select option:checked{background:#dceaff;color:#142844}
 .month-picker>div{display:flex;align-items:center;gap:5px}
 .month-picker select{max-width:12rem}
 .month-picker input{width:5.2rem;min-width:0}
+#rateForm{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.05fr) minmax(0,1.1fr) minmax(0,.7fr) max-content;gap:6px}
+#rateForm :is(select,input){width:100%;min-width:0}
+@media(max-width:680px){#rateForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -126,6 +131,24 @@ main select option:checked{background:#dceaff;color:#142844}
     </div>
   </section>
 </div>
+<section class="panel" id="ratePanel" hidden>
+  <h2>Manpower agent rates</h2>
+  <p class="muted">LKR per operation for the selected report month. Both applies the entered rate to Loading and Unloading.</p>
+  <form class="controls" id="rateForm">
+    <label>Agent<select id="rateAgent" required></select></label>
+    <label>Vehicle type<select id="rateVehicle" required></select></label>
+    <label>Operation<select id="rateDirection"><option value="loading">Loading</option><option value="unloading">Unloading</option><option value="both">Both (Loading + Unloading)</option></select></label>
+    <label>Rate applies to<select id="rateScope">
+      <option value="default">Default · All accounts</option>
+      <option value="department">Selected department</option>
+      <option value="customer">Selected customer</option>
+    </select></label>
+    <label>Rate (LKR)<input id="rateAmount" type="number" min="0" step=".01" required></label>
+    <button class="primary" type="submit">Save rate</button>
+  </form>
+  <p id="rateScopeLabel" class="muted"></p>
+  <p id="rateStatus" role="status"></p>
+</section>
 <section class="panel" id="crewActivity" hidden>
   <div class="section-head"><h2>Crew activity</h2>
     <label>Role<select id="crewActivityRole"><option value="">All roles</option><option value="supervisors">Supervisor</option><option value="clerks">Tally Clerk</option><option value="operators">Operator</option></select></label>
@@ -143,18 +166,6 @@ main select option:checked{background:#dceaff;color:#142844}
     <tbody id="rows"></tbody>
   </table></div>
   <div class="controls"><button id="previous" type="button">Previous</button><button id="next" type="button">Next</button></div>
-</section>
-<section class="panel" id="ratePanel" hidden>
-  <h2>Manpower agent rates</h2>
-  <p class="muted">LKR per operation for the selected report month. A zero rate must be entered explicitly.</p>
-  <form class="controls" id="rateForm">
-    <label>Agent<select id="rateAgent" required></select></label>
-    <label>Vehicle type<select id="rateVehicle" required></select></label>
-    <label>Operation<select id="rateDirection"><option value="loading">Loading</option><option value="unloading">Unloading</option></select></label>
-    <label>Rate (LKR)<input id="rateAmount" type="number" min="0" step=".01" required></label>
-    <button class="primary">Apply rate</button>
-  </form>
-  <p id="rateStatus" role="status"></p>
 </section>
 <section class="panel" id="importPanel">
   <h2>Import Labour Working Summary</h2>
@@ -194,8 +205,8 @@ main select option:checked{background:#dceaff;color:#142844}
 <script src="./jszip.min.js"></script>
 <script src="./excel-workbook.js"></script>
 <script src="./labour-import.js"></script>
-<script src="./labour-shared.js?v=admin-access"></script>
+<script src="./labour-shared.js?v=rate-scopes"></script>
 <script src="./labour-efficiency.js"></script>
-<script src="./labour-register.js?v=month-picker"></script>
+<script src="./labour-register.js?v=rate-scopes"></script>
 </body>
 </html>

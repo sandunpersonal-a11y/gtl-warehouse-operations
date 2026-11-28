@@ -20,12 +20,24 @@ async function labourRole() {
   return ['management','payroll_admin'].includes(data) ? data : '';
 }
 
+async function loadLabourRates(month) {
+  const table = labourClient.from('gtl_labour_agency_rates');
+  const columns = 'agent,vehicle_type,direction,amount';
+  const scoped = await table.select(columns+',department,customer').eq('month',month);
+  if (['42703','PGRST204'].includes(scoped.error?.code)) {
+    const legacy = await table.select(columns).eq('month',month);
+    if (legacy.error) throw legacy.error;
+    return {rates:legacy.data,rateScopes:false};
+  }
+  if (scoped.error) throw scoped.error;
+  return {rates:scoped.data,rateScopes:true};
+}
+
 async function loadLabourMonth(month) {
-  const [upload, rates] = await Promise.all([
+  const [upload, rateData] = await Promise.all([
     labourClient.from('gtl_labour_months').select('operations,updated_at,source_name').eq('month',month).maybeSingle(),
-    labourClient.from('gtl_labour_agency_rates').select('agent,vehicle_type,direction,amount').eq('month',month)
+    loadLabourRates(month)
   ]);
   if (upload.error) throw upload.error;
-  if (rates.error) throw rates.error;
-  return {upload:upload.data,rates:rates.data};
+  return {upload:upload.data,...rateData};
 }
