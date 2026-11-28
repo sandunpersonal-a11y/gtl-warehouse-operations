@@ -3,6 +3,18 @@
 (() => {
   const el = id => document.getElementById(id);
   const make = (tag, value) => Object.assign(document.createElement(tag), {textContent:value});
+  const monthLabel = new Intl.DateTimeFormat('en-LK',{month:'long',timeZone:'UTC'});
+  const monthNames = Array.from({length:12},(_,index)=>monthLabel.format(new Date(Date.UTC(2026,index,1))));
+  function selectedMonth(id) {
+    const month = el(id+'Name').value;
+    const year = el(id+'Year').value;
+    return /^(?:19|[2-9]\d)\d{2}$/.test(year) && /^(?:0[1-9]|1[0-2])$/.test(month) ? year+'-'+month : '';
+  }
+  function setMonth(id, value) {
+    const [year,month] = value.split('-');
+    el(id+'Year').value = year;
+    el(id+'Name').value = month;
+  }
   const pageSize = 25;
   let operations = [];
   let page = 0;
@@ -278,7 +290,7 @@
   }
 
   async function openMonth(useLatest = false) {
-    const month = el('month').value;
+    const month = selectedMonth('month');
     if (!month) return;
     const version = ++loadVersion;
     const local = localMonths.get(month);
@@ -301,7 +313,7 @@
         if (latest.error) throw latest.error;
         if (version!==loadVersion) return;
         if (latest.data?.month && latest.data.month!==month) {
-          el('month').value = latest.data.month;
+          setMonth('month',latest.data.month);
           await openMonth();
           return;
         }
@@ -322,7 +334,7 @@
   el('importForm').addEventListener('submit',async event => {
     event.preventDefault();
     const file = el('workbook').files[0];
-    const month = el('uploadMonth').value;
+    const month = selectedMonth('uploadMonth');
     if (!file || !month) return;
     el('importButton').disabled = true;
     el('importStatus').textContent = 'Reading Sheet1…';
@@ -338,7 +350,7 @@
       el('issues').open = false;
       el('importStatus').textContent = month+' · '+rows.length+' accepted · '+(result.operations.length-rows.length)+' from other months · '+result.duplicates+' duplicates skipped · '+result.issues.length+' workbook rows need review';
       localMonths.set(month,{operations:rows,rates:new Map()});
-      el('month').value = month;
+      setMonth('month',month);
       await openMonth();
       if (pending?.month===month) {
         if (role==='payroll_admin') await savePendingMonth();
@@ -374,7 +386,7 @@
       localMonths.delete(snapshot.month);
       el('saveMonth').hidden = !pending;
       el('importStatus').textContent = 'Shared month saved · '+snapshot.month+' · '+sriLankaTime.format(new Date(values.updated_at))+' (Sri Lanka)';
-      if (el('month').value===snapshot.month) await openMonth();
+      if (selectedMonth('month')===snapshot.month) await openMonth();
     } catch (error) {
       el('importStatus').textContent = 'Could not save: '+error.message;
     } finally {
@@ -551,10 +563,14 @@
   speech?.addEventListener('voiceschanged',refreshSpeechControl);
 
   for (const id of ['rateAgent','rateVehicle','rateDirection']) el(id).addEventListener('change',refreshRateFields);
-  el('month').addEventListener('change',()=>void openMonth());
+  for (const id of ['monthName','monthYear']) el(id).addEventListener('change',()=>void openMonth());
   el('loadMonth').addEventListener('click',()=>void openMonth());
   const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit'}).formatToParts();
-  el('month').value = el('uploadMonth').value = ['year','month'].map(type=>date.find(part=>part.type===type).value).join('-');
+  const currentMonth = ['year','month'].map(type=>date.find(part=>part.type===type).value).join('-');
+  for (const id of ['month','uploadMonth']) {
+    el(id+'Name').replaceChildren(...monthNames.map((name,index)=>new Option(name,String(index+1).padStart(2,'0'))));
+    setMonth(id,currentMonth);
+  }
   void openMonth(true);
   for (const id of ['query','account','customerFilter','direction','source']) {
     el(id).addEventListener(id === 'query' ? 'input' : 'change',() => {
