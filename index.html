@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#112741">
-<link rel="stylesheet" href="./circuit-dashboard.css">
+<link rel="stylesheet" href="./circuit-dashboard.css?v=donut">
 <script>
 if(new URLSearchParams(location.search).get('view')==='circuit')document.documentElement.dataset.costCircuit='';
 </script>
@@ -2219,9 +2219,13 @@ function setEditing(box,fields,editing,editButton,saveButton){
   box.querySelector(saveButton).disabled=!editing;
   if(editing)fields[0].focus();
 }
-el('openCosts').addEventListener('click',async()=>{
+async function openJobCosting(tab='payroll',status=el('payrollSession')){
   const user=payrollUser;
-  if(!user)return;
+  if(!user){
+    showStaffEntry();
+    return;
+  }
+  status.textContent='';
   try{
     await requireStaffRole(user);
     if(payrollUser?.id!==user.id)return;
@@ -2233,13 +2237,14 @@ el('openCosts').addEventListener('click',async()=>{
     picker.replaceChildren(new Option('All Jobs',''),...customerJobs().map(job=>new Option(jobLabel(job),job)));
     picker.value=el('job').value;
     costEditorJob=picker.value;
-    selectCostTab('payroll');
+    selectCostTab(costTabs.some(([key])=>key===tab)?tab:'payroll');
     el('payrollMonth').value=el('monthFilter').value||el('payrollMonth').value;
     el('costSettings').scrollTop=0;
     el('costSettings').showModal();
     loadJobCostScope();
-  }catch(error){el('payrollSession').textContent=error.message;}
-});
+  }catch(error){status.textContent=error.message;}
+}
+el('openCosts').addEventListener('click',()=>void openJobCosting());
 el('costJobScope').addEventListener('change',()=>{
   if(!canEditCosting())return;
   costEditorJob=el('costJobScope').value;
@@ -3981,7 +3986,7 @@ if(window.isSecureContext && location.protocol!=='file:' && 'serviceWorker' in n
 <script>
 if('costCircuit' in document.documentElement.dataset){
   const circuitScript=document.createElement('script');
-  circuitScript.src='./circuit-costs.js';
+  circuitScript.src='./circuit-costs.js?v=donut';
   document.body.append(circuitScript);
 }
 </script>
