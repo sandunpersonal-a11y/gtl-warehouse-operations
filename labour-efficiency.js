@@ -53,7 +53,7 @@ function rankLabourEmployees(filtered, monthRows, payroll) {
     const regular = valid(person?.regularPay)?person.regularPay:valid(basic)&&valid(person?.allowance)?basic+person.allowance:null;
     const dayCost = employee.day===0?0:regular!==null&&paid>0?employee.day*regular/paid:null;
     const otCost = employee.ot===0?0:valid(basic)?employee.ot*basic/200*1.5:null;
-    return {...employee,name:person?.name??'',worked:employee.day+employee.ot,
+    return {...employee,name:person?.name??'',basic:valid(basic)?basic:null,dayCost,otCost,worked:employee.day+employee.ot,
       idle:person&&paid>0?Math.max(0,paid-(full.get(employee.epf)?.day??0)):null,
       vehicles:employee.loading+employee.unloading,cost:dayCost===null||otCost===null?null:dayCost+otCost};
   }).sort((a,b)=>b.worked-a.worked||b.vehicles-a.vehicles||a.epf.localeCompare(b.epf,undefined,{numeric:true}));

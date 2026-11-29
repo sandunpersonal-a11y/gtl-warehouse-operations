@@ -65,12 +65,60 @@ dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 1
 .direction-average-time span:last-child{text-align:right}
 @media(prefers-reduced-motion:no-preference){.hour-fill{animation:grow .42s ease-out both}@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}}
 .section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}.section-head form,#photoForm{float:none}
-.efficiency{width:min(1120px,calc(100vw - 28px))}.employee{text-align:center}.employee dl{text-align:left;text-align:start}
-.portrait-ring{margin:16px auto 5px;width:112px;aspect-ratio:1;padding:6px;border-radius:50%;display:grid;place-items:center;position:relative;isolation:isolate;background:#142844;color:#fff}
-.portrait-ring::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:conic-gradient(#24b4a4,#afdcd8,#4085c9,#24b4a4)}
-.portrait-ring img,.portrait-ring span{border-radius:50%;width:100%;height:100%;object-fit:cover;display:grid;place-items:center;background:#142844;font-size:1.4rem}
+.employee{text-align:center}.employee dl{text-align:left;text-align:start}
+.efficiency{width:min(1320px,calc(100vw - 28px));background:#f0f5f8;padding:clamp(12px,2vw,24px)}
+#efficiencyScope,#efficiencyStatus{margin:6px 0 12px}
+#efficiencyStatus:empty{display:none}
+.efficiency-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.efficiency-group{min-width:0;border:1px solid #cedce8;border-radius:12px;background:#fff;overflow:hidden}
+.efficiency-group h3{margin:0;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#15304c;color:white;font-size:.93rem}
+.efficiency-group h3 span{padding:2px 8px;border-radius:20px;background:#34546e;font-size:.75rem}
+.efficiency-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(107px,1fr));align-content:start;gap:8px;padding:8px}
+.efficiency-tiles p{grid-column:1/-1;margin:6px;color:#52677b;font-size:.8rem}
+button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:center;align-content:start;gap:4px;padding:11px 6px 7px;border:1px solid #d6e2eb;border-radius:9px;background:#fff;color:#142844;text-align:center;line-height:1.18}
+.efficiency-card:hover,.efficiency-card:focus-visible{background:#f4f8fb;border-color:#7895ab}
+.efficiency-rank{position:absolute;inset:6px auto auto 6px;min-width:19px;padding:2px 4px;border-radius:4px;background:#eaf0f6;color:#36516a;font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums}
+@property --ring-reveal{syntax:"<percentage>";inherits:false;initial-value:100%}
+.efficiency,.employee{--day-color:#087B83;--ot-color:#D19B50}
+.efficiency-avatar,.portrait-ring{
+  --ring-track:#ccdce7;
+  position:relative;isolation:isolate;
+  box-shadow:0 0 0 1px #22496924;
+}
+.efficiency-avatar,.portrait-ring{background:var(--ring-track)}
+.efficiency-avatar{--rim-width:7px;width:52px;height:52px;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center}
+.efficiency-avatar>img,.efficiency-avatar>.default-portrait{width:100%;height:100%;min-height:0;grid-area:1/1;border-radius:50%;object-fit:cover}
+.default-portrait{display:block;position:relative;overflow:hidden;border-radius:50%;background:#e7edf3}
+.default-portrait::before,.default-portrait::after{content:'';position:absolute;left:50%;transform:translateX(-50%);background:#657c90}
+.default-portrait::before{top:21%;width:28%;height:28%;border-radius:50%}
+.default-portrait::after{top:55%;width:56%;height:33%;border-radius:50% 50% 17% 17%}
+.efficiency-avatar > .ring-percent,.portrait-ring > .ring-percent{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.ring-percent .day-arc{stroke:var(--day-color)}
+.ring-percent .ot-arc{stroke:var(--ot-color)}
+.ring-percent text{fill:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.efficiency-name{width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.73rem}
+.efficiency-epf{font-size:.66rem;color:#52677b}
+.efficiency-hours{display:grid;grid-template-columns:auto auto;gap:2px 4px;font-size:.66rem;text-align:left;font-variant-numeric:tabular-nums}
+.efficiency-total{width:100%;margin-top:2px;padding-top:5px;border-top:1px solid #e4ecf2;color:#142844;font-weight:700;font-size:.72rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.efficiency-day,.efficiency-ot{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#344e65}
+.efficiency-day::before,.efficiency-ot::before{content:'';width:6px;height:6px;flex:0 0 auto;border-radius:50%}
+.efficiency-day::before{background:var(--day-color)}
+.efficiency-ot::before{background:var(--ot-color)}
+.profile-hours .efficiency-day,.profile-hours .efficiency-ot{padding:4px 9px;border:1px solid #dce6ee;border-radius:6px;background:#f7fafc}
+@media(max-width:660px){.efficiency-groups{grid-template-columns:1fr}}
+.portrait-ring{--rim-width:8px;margin:16px auto 5px;width:112px;aspect-ratio:1;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center;position:relative;isolation:isolate;background:var(--ring-track);color:#fff}
+.portrait-ring img,.portrait-ring .default-portrait{border-radius:50%;width:100%;height:100%;object-fit:cover;}
 .employee h3{margin:4px 0}
-@media(prefers-reduced-motion:no-preference){.employee[open] .portrait-ring::before{animation:portrait-ring .9s ease-out both}@keyframes portrait-ring{from{transform:rotate(-210deg);opacity:.2}to{transform:rotate(0);opacity:1}}}
+@media(prefers-reduced-motion:no-preference){
+  .efficiency[open] .efficiency-group{animation:efficiency-enter .24s ease-out both}
+  .efficiency[open] .efficiency-group:nth-child(2){animation-delay:35ms}
+  .efficiency[open] .efficiency-group:nth-child(3){animation-delay:70ms}
+  .employee[open] .ring-percent{mask-image:conic-gradient(#000 0 var(--ring-reveal),transparent 0);animation:fill-hours .55s ease-out both}
+  @keyframes efficiency-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  @keyframes fill-hours{from{--ring-reveal:0%}to{--ring-reveal:100%}}
+}
+.profile-hours{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 14px;font-size:.85rem;font-weight:700}
+
 .department-scope{display:flex;align-items:end;gap:10px;flex:1 1 345px;min-width:0;max-width:100%}
 .department-scope>label:first-child{flex:0 1 165px;min-width:0}
 .customer-context{display:grid;gap:3px;min-width:0;flex:1}
@@ -199,15 +247,13 @@ main select option:checked{background:#dceaff;color:#142844}
 <dialog id="efficiency" class="efficiency" aria-labelledby="efficiencyTitle">
   <div class="section-head"><h2 id="efficiencyTitle">Labour Efficiency</h2><form method="dialog"><button>Close</button></form></div>
   <p id="efficiencyScope" class="muted"></p>
-  <p class="muted">Ranked by recorded work hours. Idle hours use monthly paid hours less recorded day hours for the full imported month. Unallocated time can include work outside this report.</p>
   <p id="efficiencyStatus" class="muted" role="status"></p>
-  <div class="scroll" tabindex="0" aria-label="Labour efficiency ranking"><table><thead><tr>
-    <th scope="col">Rank</th><th scope="col">EPF</th><th scope="col">Role</th><th scope="col">Work hours</th><th scope="col">Day</th><th scope="col">OT</th><th scope="col">Idle / unallocated</th><th scope="col">Loading</th><th scope="col">Unloading</th><th scope="col">Total vehicles</th><th scope="col">Labour cost</th>
-  </tr></thead><tbody id="efficiencyRows"></tbody></table></div>
+  <div id="efficiencyGroups" class="efficiency-groups"></div>
 </dialog>
 <dialog id="employee" class="employee" aria-labelledby="employeeTitle">
   <div class="section-head"><h2 id="employeeTitle">Employee profile</h2><form method="dialog"><button>Close</button></form></div>
-  <div class="portrait-ring"><img id="employeePhoto" alt="Employee photo" hidden><span id="employeeInitials"></span></div>
+  <div class="portrait-ring"><img id="employeePhoto" alt="Employee photo" hidden><span id="employeePlaceholder" class="default-portrait" aria-hidden="true"></span></div>
+  <div class="profile-hours"><span id="profileDay" class="efficiency-day"></span><span id="profileOt" class="efficiency-ot"></span></div>
   <h3 id="employeeName"></h3><p id="employeeEpf"></p>
   <dl id="employeeNumbers"></dl>
   <form id="photoForm" hidden><label>Employee photo<input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">Save photo</button><p id="photoStatus" role="status"></p></form>
@@ -217,7 +263,7 @@ main select option:checked{background:#dceaff;color:#142844}
 <script src="./excel-workbook.js"></script>
 <script src="./labour-import.js"></script>
 <script src="./labour-shared.js?v=rate-scopes"></script>
-<script src="./labour-efficiency.js"></script>
-<script src="./labour-register.js?v=rate-scopes"></script>
+<script src="./labour-efficiency.js?v=employee-cost-fields"></script>
+<script src="./labour-register.js?v=efficiency-rings-white"></script>
 </body>
 </html>

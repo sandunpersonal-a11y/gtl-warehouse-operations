@@ -458,6 +458,98 @@
     }
   });
   const costText = value => value===null?'—':currency.format(value);
+  let hoursPathId = 0;
+  function setHoursRing(ring, person, rim=7, diameter=52) {
+    const share = person.worked ? person.day/person.worked : 0;
+    ring.querySelector('.ring-percent')?.remove();
+    if (!person.worked) return;
+
+    const width = 100*rim/diameter;
+    const radius = 50-width/2;
+    const fontSize = width*.76;
+    const day = Math.round(100*share);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 100 100');
+    svg.setAttribute('class','ring-percent');
+    svg.setAttribute('role','img');
+    svg.setAttribute('aria-label','Day '+day+'%, Overtime '+(100-day)+'%');
+    const labels = [];
+    for (const [fraction,offset,percent,isOvertime] of [
+      [share,0,day,false],[1-share,share,100-day,true]
+    ]) {
+      if (!fraction) continue;
+      const arc = document.createElementNS(svg.namespaceURI,'circle');
+      arc.setAttribute('class',isOvertime?'ot-arc':'day-arc');
+      arc.setAttribute('cx','50');
+      arc.setAttribute('cy','50');
+      arc.setAttribute('r',radius);
+      arc.setAttribute('fill','none');
+      arc.setAttribute('stroke-width',width);
+      arc.setAttribute('pathLength','100');
+      arc.setAttribute('stroke-dasharray',100*fraction+' '+100*(1-fraction));
+      arc.setAttribute('stroke-dashoffset',-100*offset);
+      arc.setAttribute('transform','rotate(-90 50 50)');
+      svg.append(arc);
+      const size = Math.min(fontSize,2*Math.PI*radius*fraction/2.6);
+      if (size<5) continue;
+      const position = offset+fraction/2;
+      const angle = 2*Math.PI*position;
+      const half = Math.min(Math.PI*fraction,.55);
+      const reversed = position>.25 && position<.75;
+      // Upright lettering on the lower arc grows inward from its baseline.
+      const baseline = radius+(reversed?1:-1)*size*.36;
+      const point = angle => (50+baseline*Math.sin(angle))+' '+(50-baseline*Math.cos(angle));
+      const start = point(angle+(reversed?half:-half));
+      const end = point(angle+(reversed?-half:half));
+      const path = document.createElementNS(svg.namespaceURI,'path');
+      path.id = 'hours-arc-'+(++hoursPathId);
+      path.setAttribute('d','M '+start+' A '+baseline+' '+baseline+' 0 0 '+(reversed?0:1)+' '+end);
+      path.setAttribute('fill','none');
+
+      const text = document.createElementNS(svg.namespaceURI,'text');
+      text.setAttribute('class',isOvertime?'is-ot':'');
+      text.setAttribute('font-size',size);
+      text.setAttribute('text-anchor','middle');
+      const label = document.createElementNS(svg.namespaceURI,'textPath');
+      label.setAttribute('href','#'+path.id);
+      label.setAttribute('startOffset','50%');
+      label.textContent = percent+'%';
+      text.append(label);
+      labels.push(path,text);
+    }
+    svg.append(...labels);
+    ring.append(svg);
+  }
+  const efficiencyPhotos = new Map();
+  const efficiencyTiles = new Map();
+  let efficiencyPhotoObserver;
+  let efficiencyPeople = new Map();
+
+  async function downloadEmployeePhoto(epf) {
+    if (!role || !labourClient) return null;
+    try {
+      const {data,error} = await labourClient.storage.from('gtl-labour-photos').download(epf);
+      return error ? null : data;
+    } catch {
+      return null;
+    }
+  }
+
+  function setEfficiencyPhoto(epf, blob) {
+    const tiles = efficiencyTiles.get(epf);
+    if (!tiles) return;
+    const previous = efficiencyPhotos.get(epf)?.url;
+    if (previous) URL.revokeObjectURL(previous);
+    const url = blob ? URL.createObjectURL(blob) : '';
+    efficiencyPhotos.set(epf,{url});
+    for (const {image,placeholder} of tiles) {
+      placeholder.hidden = false;
+      image.hidden = true;
+      if (url) image.src = url;
+      else image.removeAttribute('src');
+    }
+  }
+
   function paintPhoto(blob) {
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = blob ? URL.createObjectURL(blob) : '';
@@ -465,48 +557,117 @@
     image.hidden = !photoUrl;
     if (photoUrl) image.src = photoUrl;
     else image.removeAttribute('src');
-    el('employeeInitials').hidden = Boolean(photoUrl);
+    el('employeePlaceholder').hidden = Boolean(photoUrl);
   }
 
-  async function openProfile(employee) {
+  async function openProfile(employee, card) {
+    const origin = card.getBoundingClientRect();
     const current = {employee};
     profile = current;
     el('employeeName').textContent = employee.name || 'Employee';
     el('employeeEpf').textContent = 'EPF '+employee.epf+' · '+[...employee.roles].join(' / ');
-    el('employeeInitials').textContent = employee.name ? employee.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase() : employee.epf.slice(-2);
+    setHoursRing(el('employeePhoto').parentElement,employee,8,112);
+    el('profileDay').textContent = 'Day '+duration(employee.day);
+    el('profileOt').textContent = 'Overtime '+duration(employee.ot);
     paintPhoto(null);
     el('employeeNumbers').replaceChildren(...[
-      ['Day hours',duration(employee.day)],['OT hours',duration(employee.ot)],
+      ['Total work hours',duration(employee.worked)],['Day hours',duration(employee.day)],['Overtime hours',duration(employee.ot)],
       ['Idle / unallocated',employee.idle===null?'—':duration(employee.idle)],
       ['Loading vehicles',employee.loading],['Unloading vehicles',employee.unloading],
-      ['Total vehicles',employee.vehicles],['Labour cost',costText(employee.cost)]
+      ['Total vehicles',employee.vehicles],['Monthly basic pay',costText(employee.basic)],
+      ['Day cost',costText(employee.dayCost)],['OT cost',costText(employee.otCost)],['Labour cost',costText(employee.cost)]
     ].flatMap(([label,value])=>[make('dt',label),make('dd',value)]));
     el('photoForm').hidden = role!=='payroll_admin';
     el('photoFile').value = '';
     el('photoStatus').textContent = '';
-    el('employee').showModal();
-    if (!role || !labourClient) return;
-    try {
-      const {data,error} = await labourClient.storage.from('gtl-labour-photos').download(employee.epf);
-      if (!error && profile===current) paintPhoto(data);
-    } catch {
-      // The profile remains usable with initials if the photo service cannot be reached.
+    const dialog = el('employee');
+    dialog.showModal();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const target = dialog.getBoundingClientRect();
+      const x = origin.left + origin.width/2 - target.left - target.width/2;
+      const y = origin.top + origin.height/2 - target.top - target.height/2;
+      const scale = Math.min(.5,origin.width/target.width);
+      dialog.animate([
+        {transform:'translate('+x+'px,'+y+'px) scale('+scale+')',opacity:.25},
+        {transform:'none',opacity:1}
+      ],{duration:340,easing:'cubic-bezier(.2,.75,.25,1)'});
     }
+    const data = await downloadEmployeePhoto(employee.epf);
+    if (data && profile===current && !current.photoUpdated) paintPhoto(data);
   }
 
   function paintEfficiency(people) {
-    el('efficiencyRows').replaceChildren(...people.map((employee,index) => {
-      const tr = document.createElement('tr');
-      const epf = document.createElement('td');
-      const action = make('button',employee.epf);
-      action.type = 'button';
-      action.addEventListener('click',()=>void openProfile(employee));
-      epf.append(action);
-      tr.append(make('td',index+1),epf,...[
-        [...employee.roles].join(' / '),duration(employee.worked),duration(employee.day),duration(employee.ot),
-        employee.idle===null?'—':duration(employee.idle),employee.loading,employee.unloading,employee.vehicles,costText(employee.cost)
-      ].map(value=>make('td',value)));
-      return tr;
+    efficiencyPeople = new Map(people.map(person=>[person.epf,person]));
+    efficiencyPhotoObserver = new IntersectionObserver(entries=>{
+      for (const {target,isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        efficiencyPhotoObserver?.unobserve(target);
+        const epf = target.dataset.epf;
+        if (efficiencyPhotos.has(epf) || !role || !labourClient) continue;
+        const request = {};
+        efficiencyPhotos.set(epf,request);
+        void downloadEmployeePhoto(epf).then(blob=>{
+          if (efficiencyPhotos.get(epf)===request) setEfficiencyPhoto(epf,blob);
+        });
+      }
+    },{root:el('efficiency')});
+    const groups = [['Supervisor','Supervisors'],['Tally Clerk','Tally Clerks'],['Operator','Operators']];
+    el('efficiencyGroups').replaceChildren(...groups.map(([roleName,title])=>{
+      const group = make('section','');
+      group.className = 'efficiency-group';
+      const workers = people.filter(person=>person.roles.has(roleName));
+      const heading = make('h3',title);
+      const count = make('span',workers.length);
+      count.setAttribute('aria-label',workers.length+' employees');
+      heading.append(count);
+      const grid = make('div','');
+      grid.className = 'efficiency-tiles';
+      if (!workers.length) grid.append(make('p','No employees in this selection.'));
+      for (const [index,person] of workers.entries()) {
+        const card = make('button','');
+        card.type = 'button';
+        card.className = 'efficiency-card';
+        card.dataset.epf = person.epf;
+        card.addEventListener('click',()=>void openProfile(efficiencyPeople.get(person.epf),card));
+
+        const avatar = make('span','');
+        avatar.className = 'efficiency-avatar';
+        setHoursRing(avatar,person);
+        const placeholder = make('span','');
+        placeholder.className = 'default-portrait';
+        const image = document.createElement('img');
+        image.alt = '';
+        image.hidden = true;
+        image.addEventListener('load',()=>{image.hidden=false;placeholder.hidden=true;});
+        image.addEventListener('error',()=>{image.hidden=true;placeholder.hidden=false;});
+        avatar.append(placeholder,image);
+
+        const name = make('strong',person.name || 'Employee');
+        name.className = 'efficiency-name';
+        name.title = name.textContent;
+        const epf = make('span','EPF '+person.epf);
+        epf.className = 'efficiency-epf';
+        const hours = make('span','');
+        hours.className = 'efficiency-hours';
+        const day = make('span','Day');
+        day.className = 'efficiency-day';
+        const ot = make('span','OT hrs');
+        ot.className = 'efficiency-ot';
+        hours.append(day,make('span',duration(person.day)),ot,make('span',duration(person.ot)));
+        const total = make('strong','Total '+duration(person.worked));
+        total.className = 'efficiency-total';
+        const rank = make('span',index+1);
+        rank.className = 'efficiency-rank';
+        rank.setAttribute('aria-label','Rank '+(index+1));
+        card.append(rank,avatar,name,epf,hours,total);
+        grid.append(card);
+
+        if (!efficiencyTiles.has(person.epf)) efficiencyTiles.set(person.epf,[]);
+        efficiencyTiles.get(person.epf).push({image,placeholder,name});
+        efficiencyPhotoObserver.observe(card);
+      }
+      group.append(heading,grid);
+      return group;
     }));
   }
 
@@ -524,13 +685,27 @@
       const {data,error} = await labourClient.rpc('gtl_monthly_payroll',{payroll_month:month,epfs:[]});
       if (error) throw error;
       if (version!==efficiencyVersion) return;
-      paintEfficiency(rankLabourEmployees(selected,full,data));
+      for (const person of rankLabourEmployees(selected,full,data)) {
+        efficiencyPeople.set(person.epf,person);
+        for (const {name} of efficiencyTiles.get(person.epf) ?? []) {
+          name.textContent = person.name || 'Employee';
+          name.title = name.textContent;
+        }
+      }
       el('efficiencyStatus').textContent = data?.records?.length?'':'No payroll records for this month. Idle hours and cost are unavailable.';
     } catch {
       if (version===efficiencyVersion) el('efficiencyStatus').textContent = 'Payroll figures are unavailable for this account or month.';
     }
   });
-  el('efficiency').addEventListener('close',()=>{efficiencyVersion++;});
+  el('efficiency').addEventListener('close',()=>{
+    efficiencyVersion++;
+    efficiencyPhotoObserver?.disconnect();
+    for (const {url} of efficiencyPhotos.values()) if (url) URL.revokeObjectURL(url);
+    efficiencyPhotos.clear();
+    efficiencyTiles.clear();
+    efficiencyPeople.clear();
+    el('efficiencyGroups').replaceChildren();
+  });
   el('employee').addEventListener('close',()=>{profile=null;paintPhoto(null);});
   el('employeePhoto').addEventListener('error',()=>paintPhoto(null));
   el('photoForm').addEventListener('submit',async event => {
@@ -547,6 +722,8 @@
     try {
       const {error} = await labourClient.storage.from('gtl-labour-photos').upload(current.employee.epf,file,{upsert:true,contentType:file.type});
       if (error) throw error;
+      current.photoUpdated = true;
+      setEfficiencyPhoto(current.employee.epf,file);
       if (profile===current) {
         paintPhoto(file);
         el('photoStatus').textContent = 'Photo saved.';
