@@ -66,7 +66,9 @@ dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 1
 @media(prefers-reduced-motion:no-preference){.hour-fill{animation:grow .42s ease-out both}@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}}
 .section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}.section-head form,#photoForm{float:none}
 .employee{text-align:center}.employee dl{text-align:left;text-align:start}
-.efficiency{width:min(1320px,calc(100vw - 28px));background:#f0f5f8;padding:clamp(12px,2vw,24px)}
+.efficiency{display:block;min-height:100vh;background:#f0f5f8;padding:clamp(12px,2vw,24px)}
+.efficiency .section-head{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #cedce8}
+.efficiency .section-head h1{margin:0;color:#15304c;font-size:1.4rem}
 #efficiencyScope,#efficiencyStatus{margin:6px 0 12px}
 #efficiencyStatus:empty{display:none}
 .efficiency-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -86,7 +88,7 @@ button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:
   box-shadow:0 0 0 1px #22496924;
 }
 .efficiency-avatar,.portrait-ring{background:var(--ring-track)}
-.efficiency-avatar{--rim-width:7px;width:52px;height:52px;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center}
+.efficiency-avatar{--rim-width:9px;width:56px;height:56px;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center}
 .efficiency-avatar>img,.efficiency-avatar>.default-portrait{width:100%;height:100%;min-height:0;grid-area:1/1;border-radius:50%;object-fit:cover}
 .default-portrait{display:block;position:relative;overflow:hidden;border-radius:50%;background:#e7edf3}
 .default-portrait::before,.default-portrait::after{content:'';position:absolute;left:50%;transform:translateX(-50%);background:#657c90}
@@ -95,7 +97,7 @@ button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:
 .efficiency-avatar > .ring-percent,.portrait-ring > .ring-percent{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .ring-percent .day-arc{stroke:var(--day-color)}
 .ring-percent .ot-arc{stroke:var(--ot-color)}
-.ring-percent text{fill:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.ring-percent text{fill:#fff;stroke:#000;stroke-width:2;stroke-linejoin:round;paint-order:stroke fill;font-weight:800;font-variant-numeric:tabular-nums}
 .efficiency-name{width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.73rem}
 .efficiency-epf{font-size:.66rem;color:#52677b}
 .efficiency-hours{display:grid;grid-template-columns:auto auto;gap:2px 4px;font-size:.66rem;text-align:left;font-variant-numeric:tabular-nums}
@@ -106,13 +108,13 @@ button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:
 .efficiency-ot::before{background:var(--ot-color)}
 .profile-hours .efficiency-day,.profile-hours .efficiency-ot{padding:4px 9px;border:1px solid #dce6ee;border-radius:6px;background:#f7fafc}
 @media(max-width:660px){.efficiency-groups{grid-template-columns:1fr}}
-.portrait-ring{--rim-width:8px;margin:16px auto 5px;width:112px;aspect-ratio:1;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center;position:relative;isolation:isolate;background:var(--ring-track);color:#fff}
+.portrait-ring{--rim-width:12px;margin:16px auto 5px;width:120px;aspect-ratio:1;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center;position:relative;isolation:isolate;background:var(--ring-track);color:#fff}
 .portrait-ring img,.portrait-ring .default-portrait{border-radius:50%;width:100%;height:100%;object-fit:cover;}
 .employee h3{margin:4px 0}
 @media(prefers-reduced-motion:no-preference){
-  .efficiency[open] .efficiency-group{animation:efficiency-enter .24s ease-out both}
-  .efficiency[open] .efficiency-group:nth-child(2){animation-delay:35ms}
-  .efficiency[open] .efficiency-group:nth-child(3){animation-delay:70ms}
+  .efficiency:not([hidden]) .efficiency-group{animation:efficiency-enter .24s ease-out both}
+  .efficiency:not([hidden]) .efficiency-group:nth-child(2){animation-delay:35ms}
+  .efficiency:not([hidden]) .efficiency-group:nth-child(3){animation-delay:70ms}
   .employee[open] .ring-percent{mask-image:conic-gradient(#000 0 var(--ring-reveal),transparent 0);animation:fill-hours .55s ease-out both}
   @keyframes efficiency-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
   @keyframes fill-hours{from{--ring-reveal:0%}to{--ring-reveal:100%}}
@@ -155,8 +157,8 @@ main select option:checked{background:#dceaff;color:#142844}
 </style>
 </head>
 <body>
-<header><div><h1>Labour Operations</h1><a href="./index.html">← Dashboard</a></div></header>
-<main>
+<header id="operationsHeader"><div><h1>Labour Operations</h1><a href="./index.html">← Dashboard</a></div></header>
+<main id="operationsPage">
 <section class="panel">
   <div class="section-head"><h2>Labour performance</h2><button id="openEfficiency" class="primary" type="button" disabled>Labour Efficiency →</button></div>
   <div class="controls"><fieldset class="month-picker"><legend>Report month</legend><div><select id="monthName" aria-label="Report month name" required></select><input id="monthYear" type="number" min="1900" max="9999" step="1" inputmode="numeric" aria-label="Report month year" required></div></fieldset><button id="loadMonth" type="button">Load shared month</button></div>
@@ -244,12 +246,15 @@ main select option:checked{background:#dceaff;color:#142844}
   <button id="readDepartmentReport" type="button" class="primary">Listen to summary</button>
   <p id="departmentVoiceStatus" class="muted" role="status"></p>
 </dialog>
-<dialog id="efficiency" class="efficiency" aria-labelledby="efficiencyTitle">
-  <div class="section-head"><h2 id="efficiencyTitle">Labour Efficiency</h2><form method="dialog"><button>Close</button></form></div>
+<main id="efficiency" class="efficiency" aria-labelledby="efficiencyTitle" hidden>
+  <div class="section-head">
+    <h1 id="efficiencyTitle" tabindex="-1">Labour Efficiency</h1>
+    <button id="backToOperations" type="button">← Back to Labour Report</button>
+  </div>
   <p id="efficiencyScope" class="muted"></p>
   <p id="efficiencyStatus" class="muted" role="status"></p>
   <div id="efficiencyGroups" class="efficiency-groups"></div>
-</dialog>
+</main>
 <dialog id="employee" class="employee" aria-labelledby="employeeTitle">
   <div class="section-head"><h2 id="employeeTitle">Employee profile</h2><form method="dialog"><button>Close</button></form></div>
   <div class="portrait-ring"><img id="employeePhoto" alt="Employee photo" hidden><span id="employeePlaceholder" class="default-portrait" aria-hidden="true"></span></div>
@@ -264,6 +269,6 @@ main select option:checked{background:#dceaff;color:#142844}
 <script src="./labour-import.js"></script>
 <script src="./labour-shared.js?v=rate-scopes"></script>
 <script src="./labour-efficiency.js?v=employee-cost-fields"></script>
-<script src="./labour-register.js?v=efficiency-rings-white"></script>
+<script src="./labour-register.js?v=efficiency-full-page"></script>
 </body>
 </html>

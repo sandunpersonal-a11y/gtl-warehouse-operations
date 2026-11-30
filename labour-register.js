@@ -459,7 +459,7 @@
   });
   const costText = value => value===null?'—':currency.format(value);
   let hoursPathId = 0;
-  function setHoursRing(ring, person, rim=7, diameter=52) {
+  function setHoursRing(ring, person, rim=9, diameter=56) {
     const share = person.worked ? person.day/person.worked : 0;
     ring.querySelector('.ring-percent')?.remove();
     if (!person.worked) return;
@@ -566,7 +566,7 @@
     profile = current;
     el('employeeName').textContent = employee.name || 'Employee';
     el('employeeEpf').textContent = 'EPF '+employee.epf+' · '+[...employee.roles].join(' / ');
-    setHoursRing(el('employeePhoto').parentElement,employee,8,112);
+    setHoursRing(el('employeePhoto').parentElement,employee,12,120);
     el('profileDay').textContent = 'Day '+duration(employee.day);
     el('profileOt').textContent = 'Overtime '+duration(employee.ot);
     paintPhoto(null);
@@ -610,7 +610,7 @@
           if (efficiencyPhotos.get(epf)===request) setEfficiencyPhoto(epf,blob);
         });
       }
-    },{root:el('efficiency')});
+    });
     const groups = [['Supervisor','Supervisors'],['Tally Clerk','Tally Clerks'],['Operator','Operators']];
     el('efficiencyGroups').replaceChildren(...groups.map(([roleName,title])=>{
       const group = make('section','');
@@ -671,6 +671,7 @@
     }));
   }
 
+  let operationsScroll = 0;
   el('openEfficiency').addEventListener('click',async () => {
     const version = ++efficiencyVersion;
     const month = reportMonth;
@@ -679,7 +680,12 @@
     el('efficiencyScope').textContent = [month,el('account').value||'All departments',shortCustomer(el('customerFilter').value)||'All customers',selected.length+' vehicle operations'].join(' · ');
     paintEfficiency(rankLabourEmployees(selected,full,null));
     el('efficiencyStatus').textContent = role?'Loading monthly payroll…':'Monthly payroll required for idle hours and labour cost.';
-    el('efficiency').showModal();
+    operationsScroll = window.scrollY;
+    el('operationsHeader').hidden = true;
+    el('operationsPage').hidden = true;
+    el('efficiency').hidden = false;
+    window.scrollTo(0,0);
+    el('efficiencyTitle').focus({preventScroll:true});
     if (!role || !labourClient) return;
     try {
       const {data,error} = await labourClient.rpc('gtl_monthly_payroll',{payroll_month:month,epfs:[]});
@@ -697,7 +703,7 @@
       if (version===efficiencyVersion) el('efficiencyStatus').textContent = 'Payroll figures are unavailable for this account or month.';
     }
   });
-  el('efficiency').addEventListener('close',()=>{
+  el('backToOperations').addEventListener('click',()=>{
     efficiencyVersion++;
     efficiencyPhotoObserver?.disconnect();
     for (const {url} of efficiencyPhotos.values()) if (url) URL.revokeObjectURL(url);
@@ -705,6 +711,11 @@
     efficiencyTiles.clear();
     efficiencyPeople.clear();
     el('efficiencyGroups').replaceChildren();
+    el('efficiency').hidden = true;
+    el('operationsHeader').hidden = false;
+    el('operationsPage').hidden = false;
+    el('openEfficiency').focus({preventScroll:true});
+    window.scrollTo(0,operationsScroll);
   });
   el('employee').addEventListener('close',()=>{profile=null;paintPhoto(null);});
   el('employeePhoto').addEventListener('error',()=>paintPhoto(null));
