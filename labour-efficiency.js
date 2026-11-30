@@ -71,6 +71,32 @@ function rankLabourEmployees(filtered, monthRows, payroll) {
   }).sort((a,b)=>b.worked-a.worked||b.vehicles-a.vehicles||a.epf.localeCompare(b.epf,undefined,{numeric:true}));
 }
 
+
+function summarisePayrollByRole(operations, payroll) {
+  const roles = [['supervisors','Supervisor'],['clerks','Tally Clerk'],['operators','Operator']];
+  function sumCost(people, key) {
+    const known = people.filter(person=>person[key]!==null);
+    return {amount:known.length ? known.reduce((sum,person)=>sum+person[key],0) : null,
+      incomplete:known.length!==people.length};
+  }
+  return Object.fromEntries(['unloading','loading'].map(direction=>{
+    const visits = operations.filter(row=>row.direction===direction);
+    const groups = roles.map(([field,label])=>{
+      const rows = visits.map(row=>({...row,supervisors:field==='supervisors'?row.supervisors:[],
+        clerks:field==='clerks'?row.clerks:[],operators:field==='operators'?row.operators:[]}));
+      const people = rankLabourEmployees(rows,rows,payroll);
+      const day = people.reduce((sum,person)=>sum+person.day,0);
+      const ot = people.reduce((sum,person)=>sum+person.ot,0);
+      const dayCost = sumCost(people,'dayCost');
+      const otCost = sumCost(people,'otCost');
+      const cost = {amount:dayCost.amount===null && otCost.amount===null ? null : (dayCost.amount??0)+(otCost.amount??0),
+        incomplete:dayCost.incomplete || otCost.incomplete};
+      return {label,count:people.length,day,ot,dayCost,otCost,cost};
+    });
+    return [direction,groups];
+  }));
+}
+
 const labourTrendRoles = [
   ['supervisors','Supervisor','#087B83'],
   ['clerks','Tally Clerk','#5266ad'],

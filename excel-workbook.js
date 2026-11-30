@@ -50,3 +50,35 @@ async function readPayrollWorkbook(file,sheetName,allSheets=false){
   }
   return tables;
 }
+
+async function writePayrollWorkbook(sheets){
+  const zip=new JSZip();
+  const ns='http://schemas.openxmlformats.org';
+  const rel=ns+'/officeDocument/2006/relationships';
+  const content='application/vnd.openxmlformats-officedocument.spreadsheetml';
+  const xml=value=>String(value).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]));
+  const relationships=items=>`<Relationships xmlns="${ns}/package/2006/relationships">${items.map(([id,type,target])=>`<Relationship Id="${id}" Type="${rel}/${type}" Target="${target}"/>`).join('')}</Relationships>`;
+  zip.file('[Content_Types].xml',`<Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${content}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${content}.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${content}.worksheet+xml"/>`).join('')}</Types>`);
+  zip.file('_rels/.rels',relationships([['rId1','officeDocument','xl/workbook.xml']]));
+  zip.file('xl/workbook.xml',`<workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets>${sheets.map(([name],i)=>`<sheet name="${xml(name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`);
+  const sheetLinks=sheets.map((_,i)=>[`rId${i+1}`,'worksheet',`worksheets/sheet${i+1}.xml`]);
+  sheetLinks.push([`rId${sheets.length+1}`,'styles','styles.xml']);
+  zip.file('xl/_rels/workbook.xml.rels',relationships(sheetLinks));
+  zip.file('xl/styles.xml',`<styleSheet xmlns="${ns}/spreadsheetml/2006/main">
+    <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts>
+    <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF142844"/><bgColor indexed="64"/></patternFill></fill></fills>
+    <borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>
+    <cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs>
+    <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+  </styleSheet>`);
+  sheets.forEach(([,rows],i)=>{
+    const body=rows.map((row,j)=>`<row r="${j+1}">${row.map((cell,k)=>{
+      if(cell==null)return '';
+      const address=String.fromCharCode(65+k)+(j+1);
+      const style=j===0?' s="1"':'';
+      return Number.isFinite(cell)?`<c r="${address}"${style}><v>${cell}</v></c>`:`<c r="${address}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(cell)}</t></is></c>`;
+    }).join('')}</row>`).join('');
+    zip.file(`xl/worksheets/sheet${i+1}.xml`,`<worksheet xmlns="${ns}/spreadsheetml/2006/main"><cols><col min="1" max="14" width="22" customWidth="1"/></cols><sheetData>${body}</sheetData></worksheet>`);
+  });
+  return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:content+'.sheet'});
+}

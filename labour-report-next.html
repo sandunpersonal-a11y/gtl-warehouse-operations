@@ -7,21 +7,15 @@
 <link rel="icon" href="./icon-192.png">
 <link rel="stylesheet" href="./circuit-dashboard.css">
 <script>
-if(new URLSearchParams(location.search).get('from')==='circuit') {
-  if(!location.hash) document.documentElement.dataset.circuitArrival='';
-  document.addEventListener('DOMContentLoaded',()=>{
-    const back=document.querySelector('header a');
-    back.href='./index.html?view=circuit';
-    back.textContent='← Back to Dashboard';
-  });
-}
+if(new URLSearchParams(location.search).get('from')==='circuit'&&!location.hash) document.documentElement.dataset.circuitArrival='';
 </script>
+
 <style>
 :root{font:13px/1.35 Calibri,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;color:#142844;background:#edf3f8}*{box-sizing:border-box}body{margin:0}
-header{background:#142844;color:#fff;border-bottom:4px solid #24b4a4}header div,main{width:100%;min-width:0;margin:0}
-header div{padding:9px clamp(12px,2vw,26px)}
-main{padding-block:8px;padding-inline:clamp(8px,2vw,32px)}
-header div{display:flex;align-items:center;justify-content:space-between;gap:12px}header a{color:#fff}h1,h2,p{margin:0}h1{font-size:1.35rem}h2{font-size:1rem}
+header{background:#142844;color:#fff;border-bottom:4px solid #24b4a4}header>div,main{width:100%;min-width:0;margin:0}
+header>div{padding:12px clamp(12px,2vw,26px) 16px}
+main{padding-block:11px 8px;padding-inline:clamp(8px,2vw,32px)}
+header>div{display:flex;align-items:center;justify-content:space-between;gap:12px}header a{color:#fff}h1,h2,p{margin:0}h1{font-size:1.35rem}h2{font-size:1rem}
 [hidden]{display:none!important}main{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}.panel,.metric{background:#fff;border:1px solid #cfdeeb;border-radius:8px;padding:9px 12px}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.metric strong{display:block;font-size:1.2rem;font-variant-numeric:tabular-nums}
 .controls>*{min-width:0;max-width:100%}.controls input{min-width:0}.controls{display:flex;align-items:end;flex-wrap:wrap;gap:6px;margin:6px 0}label{display:grid;gap:3px;font-weight:700}
@@ -29,6 +23,27 @@ input,select,button{font:inherit;font-size:12px;line-height:16px;min-height:28px
 button,header a{font-size:11px;font-weight:700;line-height:15px}
 button{-webkit-appearance:none;appearance:none;min-height:28px;padding:3px 7px}
 header a{display:inline-flex;align-items:center;min-height:28px;padding:4px 8px;border:1px solid #b6d5ef;border-radius:6px;background:#e9f3fd;color:#15416b;text-decoration:none}
+#operationsHeader .operations-brand{display:flex;align-items:center;gap:9px;min-width:0}
+#operationsHeader .operations-brand img{width:clamp(38px,5vw,52px);height:auto;flex:none}
+#operationsHeader .operations-back{background:#155b50;border-color:#44897e;color:#fff}
+.operations-path{display:grid;gap:3px;min-width:0}
+.operations-step{display:flex;align-items:center;gap:5px;margin-inline-start:clamp(1rem,4vw,3.75rem);color:#a7d9dc}
+#operationsIdleStep{margin-inline-start:clamp(1.75rem,6vw,5.25rem)}
+#operationsIdleStep [aria-current="page"]{color:#f1e7ff;font-size:.85rem;font-weight:700}
+#operationsHeader :is(#backToOperations,#showEfficiency){min-height:0;margin:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit}
+#operationsHeader #showEfficiency{color:#e8f6fa;font-size:.88rem;font-weight:700}
+#operationsHeader :is(#backToOperations,#showEfficiency):hover{text-decoration:underline;text-underline-offset:3px}
+.operations-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-inline-start:auto;flex:none}
+#operationsHeader .operations-actions :is(a,button){min-height:34px;padding:6px 11px;font-size:.84rem;white-space:nowrap}
+.efficiency-actions{display:flex;justify-content:flex-end;margin:0 0 8px}
+.efficiency-actions #toggleIdleHours{min-height:34px;padding:6px 11px;font-size:.84rem;background:#674396;border-color:#a889d1;color:#fff}
+.efficiency-actions #toggleIdleHours:hover,.efficiency-actions #toggleIdleHours[aria-current="page"]{background:#563f87}
+@media(max-width:560px){
+  #operationsHeader>div{flex-wrap:wrap}
+  .operations-actions{width:100%}
+}
+#operationsHeader .operations-back:hover{background:#1d6e60}
+#openEfficiency{min-height:34px;padding:5px 11px;font-size:.9rem}
 input[type="file"]::file-selector-button{font:inherit;font-size:.8rem;font-weight:700;padding:4px 8px;border:1px solid #b6d5ef;border-radius:4px;background:#e9f3fd;color:#15416b;cursor:pointer}
 
 :focus-visible{outline:3px solid #218482;outline-offset:2px}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}.primary{background:#142844;color:#fff}.muted{color:#52677b}
@@ -36,13 +51,48 @@ input[type="file"]::file-selector-button{font:inherit;font-size:.8rem;font-weigh
 dialog{width:min(510px,calc(100vw - 26px));max-height:88vh;overflow:auto;border:1px solid #a6bbcf;border-radius:12px;color:#142844}dialog::backdrop{background:#101f35a0}
 dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 13px}dd{margin:0;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:reveal .2s ease-out both}@keyframes reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
-.metrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.metric{border-top:3px solid #188c88}.metric span{display:block;margin-top:2px;color:#52677b;font-size:.84rem}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}.metric{border-top:3px solid #188c88}.metric span{display:block;margin-top:2px;color:#52677b;font-size:.84rem}
+.metrics .metric{padding:4px 5px;text-align:left;min-width:0}
+.metrics:has(.metric-total){grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:800px){
+  .metrics:has(.metric-total){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metrics:has(.metric-total) .metric-total{grid-column:1/-1}
+}
+@media(max-width:480px){.metrics:has(.metric-total){grid-template-columns:minmax(0,1fr)}}
+.metric-loading{border-top-color:#317aa6;background:#edf5ff}
+.metric-unloading{border-top-color:#208879;background:#eaf7f4}
+.metric-total{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:stretch;border-top-color:#31587c;background:#f2f7fc;color:#142844}
+.metric:has(.metric-labour-cost){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:5px}
+.metric :is(.metric-vehicles,.metric-labour-cost,.metric-total-cell){min-width:0;overflow:hidden;border:1px solid #c1d8ea;border-radius:5px;background:#fff;color:#143e5c}
+.metric :is(.metric-labour-cost,.metric-total-cell:first-child){background:#e0edf8}
+.metric.metric-unloading .metric-labour-cost,.metric .metric-total-cell:nth-child(2){background:#e1f0ed;border-color:#c2dcd6;color:#114d45}
+.metric .metric-total-cell:nth-child(3){background:#142844;border-color:#142844;color:#fff}
+.metric-card-label{display:flex;align-items:center;min-height:2.65em;padding:2px 6px;background:#142844;color:#fff;font-size:.81rem;font-weight:700;line-height:1.15}
+.metric :is(.metric-labour-cost,.metric-total-cell){container-type:inline-size}
+.metric-unloading .metric-labour-cost .metric-card-label{background:#155b50}
+.metric .metric-total-cell:nth-child(3) .metric-card-label{background:transparent}
+.metric :is(.metric-vehicles,.metric-labour-cost,.metric-total-cell)>strong{padding:2px 6px;line-height:1.2;white-space:nowrap}
+.metric :is(.metric-labour-cost,.metric-total-cell)>strong{font-size:clamp(.72rem,1.25vw,1.2rem)}
+@supports (font-size:1cqi){
+  .metric :is(.metric-labour-cost,.metric-total-cell)>strong{font-size:min(1.2rem,9.1cqi)}
+}
+.metric .metric-vehicles>span{margin:0;padding:0 6px 2px}
+#combinedCostShare{grid-column:1/-1}
+#combinedCostCoverage{margin:-3px 0 0;padding:0 5px;font-size:.75rem;color:#52677b}
+#combinedCostCoverage:empty{display:none}
+#combinedCostShare{--labour-color:#7861a9;--manpower-color:#208879;padding:2px 5px;background:#142844;border-radius:5px}
+.combined-cost-bar{height:6px;border-radius:8px;background:linear-gradient(90deg,var(--labour-color) 0 var(--labour-share),var(--manpower-color) var(--labour-share) 100%)}
+.combined-cost-legend{display:flex;flex-wrap:wrap;gap:1px 8px}
+.metric .combined-cost-legend span{color:#f0f6fb;font-size:.72rem;font-weight:700}
+.combined-cost-legend span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:4px;background:var(--labour-color)}
+.combined-cost-legend span+span::before{background:var(--manpower-color)}
+
 .direction-reports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(max-width:720px){.direction-reports{grid-template-columns:minmax(0,1fr)}}
 .direction-report{--direction:#317aa6;min-width:0;padding:0;overflow:hidden}
 .unloading-report{--direction:#208879}
 .direction-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;background:#142844;color:#fff;padding:6px 12px;border-inline-start:4px solid var(--direction)}
-.direction-heading h2{font-size:1rem;line-height:1.25}
+.direction-heading :is(h2,h3){margin:0;font-size:1rem;line-height:1.25}
 .direction-heading p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.78rem;color:#e0edf8;font-variant-numeric:tabular-nums}
 .direction-heading p strong{color:#fff}
 .direction-heading p span{white-space:nowrap}
@@ -68,13 +118,17 @@ dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 1
 .employee{text-align:center}.employee dl{text-align:left;text-align:start}
 .efficiency{display:block;min-height:100vh;background:#f0f5f8;padding:clamp(12px,2vw,24px)}
 .efficiency .section-head{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #cedce8}
-.efficiency .section-head h1{margin:0;color:#15304c;font-size:1.4rem}
 #efficiencyStatus{margin:6px 0 12px}
 #efficiencyStatus:empty{display:none}
-.efficiency-nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-#toggleIdleHours[aria-pressed="true"]{background:#563f87;color:white;border-color:#563f87}
 .idle-summary{margin-bottom:14px}
 .idle-summary .muted{margin:3px 0 10px}
+.idle-summary-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,250px);align-items:start;gap:12px 18px}
+.idle-adjustments{display:grid;gap:7px;padding:9px 10px;border:1px solid #ddd2ed;border-radius:7px;background:#f7f3fb}
+.idle-adjustments h3{margin:0;color:#563f87;font-size:.87rem}
+.idle-adjustments label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.77rem}
+.idle-adjustments input{width:5.5rem}
+.idle-adjustments button{justify-self:end;background:#563f87;border-color:#563f87;color:#fff}
+@media(max-width:720px){.idle-summary-layout{grid-template-columns:1fr}}
 .idle-chart{display:grid;gap:8px}
 .idle-chart-row{display:grid;grid-template-columns:minmax(83px,115px) minmax(0,1fr) minmax(65px,max-content);align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 .idle-meter{display:block;width:100%;height:7px;border-radius:8px;background:#ece7f5;overflow:hidden}
@@ -171,8 +225,12 @@ button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:
 }
 .profile-hours{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 14px;font-size:.85rem;font-weight:700}
 
-.department-scope{display:flex;align-items:end;gap:10px;flex:1 1 345px;min-width:0;max-width:100%}
-.department-scope>label:first-child{flex:0 1 165px;min-width:0}
+.report-controls{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:8px 14px;margin:7px 0}
+.report-period{display:grid;justify-items:start;gap:5px}
+#reportFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr);gap:7px;margin:0;align-items:end}
+#reportFilters :is(input,select){width:100%;min-width:0}
+@media(max-width:680px){.report-controls{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:430px){#reportFilters{grid-template-columns:repeat(2,minmax(0,1fr))}#reportFilters .customer-context{grid-column:1/-1}}
 .customer-context{display:grid;gap:3px;min-width:0;flex:1}
 .customer-context select{width:100%;min-width:0;min-height:28px}
 .department-summary{border-inline-start:4px solid #188c88}
@@ -180,7 +238,7 @@ button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:
 #departmentReport{width:min(640px,calc(100vw - 26px))}
 .department-narrative{display:grid;gap:10px;margin:14px 0}
 #departmentVoiceStatus{margin-top:6px}
-@media(max-width:420px){.panel{padding:11px}.direction-report{padding:0}.direction-body{padding:10px}.department-scope{align-items:start;flex-wrap:wrap}.customer-context{flex-basis:100%}.direction-chart-heading,.direction-chart-row{gap:4px;padding-inline:4px;grid-template-columns:6.5rem 4.4rem minmax(0,1fr)}.direction-chart-row>span{font-size:.75rem}.hour-track{grid-template-columns:minmax(0,1fr) 5rem;gap:3px}.direction-chart-row .direction-average-time{font-size:.72rem}}
+@media(max-width:420px){.panel{padding:11px}.direction-report{padding:0}.direction-body{padding:10px}.direction-chart-heading,.direction-chart-row{gap:4px;padding-inline:4px;grid-template-columns:6.5rem 4.4rem minmax(0,1fr)}.direction-chart-row>span{font-size:.75rem}.hour-track{grid-template-columns:minmax(0,1fr) 5rem;gap:3px}.direction-chart-row .direction-average-time{font-size:.72rem}}
 /* Match the main dashboard dropdowns. */
 main select option{background:#f5f9fd;color:#142844}
 main select option:checked{background:#dceaff;color:#142844}
@@ -204,26 +262,98 @@ main select option:checked{background:#dceaff;color:#142844}
 #rateForm{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.05fr) minmax(0,1.1fr) minmax(0,.7fr) max-content;gap:6px}
 #rateForm :is(select,input){width:100%;min-width:0}
 @media(max-width:680px){#rateForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#crewPayrollStatus{margin:4px 0 8px}
+.employee-cost-table{margin-top:0}
+.employee-cost-table table{table-layout:fixed;white-space:normal}
+.employee-cost-table :is(th,td){padding:6px 4px;font-size:clamp(9px,.8vw,11px);line-height:1.25;overflow-wrap:anywhere}
+.employee-cost-table :is(th,td):not(:first-child){text-align:left;font-variant-numeric:tabular-nums}
+.employee-cost-table :is(th,td):first-child{text-align:left;font-weight:700}
+.employee-cost-table tbody td,.employee-cost-table tfoot td{white-space:nowrap;overflow-wrap:normal}
+.employee-cost-table :is(th,td):is(:nth-child(3),:nth-child(6),:last-child){border-inline-start:1px solid #cfdeeb}
+.employee-cost-table tbody :is(th,td):last-child{font-weight:700;background:#edf4f9}
+.employee-cost-table thead th:nth-child(1){width:15%}
+.employee-cost-table thead th:nth-child(2){width:7%}
+.employee-cost-table thead th:nth-child(n+3):nth-child(-n+5){width:11%}
+.employee-cost-table thead th:nth-child(n+6){width:15%}
+.employee-cost-table thead th:last-child{width:16%}
+.employee-cost-table tfoot{font-weight:700;background:#e6eff8}
+.employee-cost-table tfoot :is(th,td){white-space:nowrap;overflow-wrap:normal;vertical-align:middle;font-size:clamp(8px,.78vw,11px)}
+.employee-cost-table :is(tbody,tfoot) tr{height:28px}
+#workload,#ratePanel{scroll-margin-block-start:12px}
+#sharedStatus:empty{display:none}
+html[data-manpower-view] #operationsHeader,
+html[data-manpower-view] #operationsPage>:not(.report-filter-panel,#ratePanel,#register),
+html[data-manpower-view] :is(#openEfficiency,#openPayrollIssues,#queryField){display:none!important}
+html[data-manpower-view] #reportFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-manpower-view] #ratePanel{scroll-margin:0}
+#manpowerReportTotal:empty{display:none}
+html[data-manpower-view] #operationsPage{min-width:0;padding:clamp(6px,1.4vw,18px)}
+html[data-manpower-view] .report-controls{grid-template-columns:minmax(0,190px) minmax(0,1fr)}
+html[data-manpower-view] #rateForm{grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));align-items:end}
+html[data-manpower-view] #rateForm button{width:100%}
+html[data-manpower-view] #register .scroll{margin-top:7px}
+html[data-manpower-view] #register table{white-space:normal}
+html[data-manpower-view] #register :is(td,th){overflow-wrap:anywhere}
+html[data-manpower-view] #register td:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+  html[data-manpower-view] .report-controls{grid-template-columns:minmax(0,1fr)}
+  html[data-manpower-view] #operationsPage :is(input,select){font-size:16px;min-height:40px}
+  html[data-manpower-view] #operationsPage button{min-height:40px}
+  html[data-manpower-view] #register table,html[data-manpower-view] #register tbody{display:block}
+  html[data-manpower-view] #register thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  html[data-manpower-view] #register tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:7px;padding:8px;border:1px solid #d6e3ed;border-radius:7px;background:#f8fbfd}
+  html[data-manpower-view] #register td{display:grid;align-content:start;gap:3px;padding:0;border:0;background:transparent}
+  html[data-manpower-view] #register td::before{content:attr(data-column);color:#52677b;font-size:.73rem;font-weight:700}
+  html[data-manpower-view] #register td button{justify-self:start}
+}
+@media(max-width:340px){
+  html[data-manpower-view] #reportFilters,html[data-manpower-view] #rateForm{grid-template-columns:minmax(0,1fr)}
+}
+
+.report-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#openPayrollIssues{min-height:34px;padding:5px 10px;background:#e9f3fd;color:#15416b;border-color:#b6d5ef;font-size:.86rem}
+#payrollIssuesDialog{width:min(1100px,calc(100vw - 24px))}
+#payrollIssuesDialog .scroll{max-height:min(50vh,510px)}
+#payrollIssuesDialog th{position:sticky;top:0}
+#payrollIssueStatus{margin-top:7px}
 </style>
 </head>
 <body>
-<header id="operationsHeader"><div><h1>Labour Operations</h1><a href="./index.html">← Dashboard</a></div></header>
+<header id="operationsHeader">
+  <div>
+    <div class="operations-brand">
+      <img src="./logo-header.png?v=golden-cost-logo" width="512" height="460" alt="GTL">
+      <div class="operations-path">
+        <h1><span id="operationsTitle">Labour Operations</span><button id="backToOperations" type="button" hidden>Labour Operations</button></h1>
+        <div id="operationsEfficiencyStep" class="operations-step" hidden><span aria-hidden="true">↳</span><button id="showEfficiency" type="button">Labour Efficiency</button></div>
+        <div id="operationsIdleStep" class="operations-step" hidden><span aria-hidden="true">↳</span><span aria-current="page">Idle Hours Analysis</span></div>
+      </div>
+    </div>
+    <div class="operations-actions">
+      <a class="operations-back" href="./index.html">← Back to Dashboard</a>
+    </div>
+  </div>
+</header>
 <main id="operationsPage">
-<section class="panel">
-  <div class="section-head"><h2>Labour performance</h2><button id="openEfficiency" class="primary" type="button" disabled>Labour Efficiency →</button></div>
-  <div class="controls"><fieldset class="month-picker"><legend>Report month</legend><div><select id="monthName" aria-label="Report month name" required></select><input id="monthYear" type="number" min="1900" max="9999" step="1" inputmode="numeric" aria-label="Report month year" required></div></fieldset><button id="loadMonth" type="button">Load shared month</button></div>
-  <div class="controls" id="reportFilters" hidden>
-    <label>Search operations<input id="query" type="search" placeholder="Tally, EPF, vehicle or reference"></label>
-    <div class="department-scope">
+<section class="panel report-filter-panel">
+  <div class="section-head"><h2 id="labourReportHeading">Labour performance</h2><div class="report-actions">
+    <button id="openPayrollIssues" type="button" aria-haspopup="dialog" hidden>Payroll Issues</button>
+    <button id="openEfficiency" class="primary" type="button" disabled>Labour Efficiency →</button>
+  </div></div>
+  <div class="report-controls">
+    <div class="report-period">
+      <fieldset class="month-picker"><legend>Report month</legend><div><select id="monthName" aria-label="Report month name" required></select><input id="monthYear" type="number" min="1900" max="9999" step="1" inputmode="numeric" aria-label="Report month year" required></div></fieldset>
+    </div>
+    <div class="controls" id="reportFilters" hidden>
       <label>Department<select id="account"><option value="">All departments</option></select></label>
       <label class="customer-context">Customer<select id="customerFilter" disabled><option value="">Select a department</option></select></label>
+      <label id="queryField">Search operations<input id="query" type="search" placeholder="Vehicle, tally, EPF or reference"></label>
     </div>
-    <label>Direction<select id="direction"><option value="">Both</option><option value="loading">Loading</option><option value="unloading">Unloading</option></select></label>
-    <label>Crew source<select id="source"><option value="">All sources</option><option value="agency">Agency on record</option><option value="internal">No agency listed</option></select></label>
   </div>
   <p id="sharedStatus" class="muted" role="status"></p>
 </section>
 <div class="metrics" id="metrics" hidden aria-label="Imported operations"></div>
+<p id="combinedCostCoverage" role="status" hidden></p>
 <section class="panel department-summary" id="departmentSummary" hidden aria-labelledby="departmentSummaryHeading">
   <div class="section-head"><h2 id="departmentSummaryHeading">Department summary</h2><button type="button" id="openDepartmentReport">Open report →</button></div>
   <p id="departmentBrief" aria-live="polite"></p>
@@ -242,11 +372,35 @@ main select option:checked{background:#dceaff;color:#142844}
     </div>
   </section>
 </div>
+<section id="crewPayroll" aria-labelledby="crewPayrollTitle" hidden>
+  <div class="section-head"><h2 id="crewPayrollTitle">Crew Payroll</h2><span id="crewPayrollMonth" class="muted"></span></div>
+  <p id="crewPayrollStatus" class="muted" role="status"></p>
+  <div class="direction-reports">
+    <section class="panel direction-report unloading-report" aria-labelledby="unloadingPayrollTitle">
+      <div class="direction-heading"><h3 id="unloadingPayrollTitle">Unloading Crew Payroll</h3></div>
+      <div class="direction-body">
+        <div class="scroll employee-cost-table" tabindex="0" aria-label="Unloading crew hours and costs">
+          <table><thead><tr><th scope="col">Role</th><th scope="col">Crew</th><th scope="col">Day hours</th><th scope="col">OT hours</th><th scope="col">Total hours</th><th scope="col">Day cost (LKR)</th><th scope="col">OT cost (LKR)</th><th scope="col">Total cost (LKR)</th></tr></thead>
+          <tbody id="unloadingPayrollRows"></tbody><tfoot id="unloadingPayrollTotal"></tfoot></table>
+        </div>
+      </div>
+    </section>
+    <section class="panel direction-report loading-report" aria-labelledby="loadingPayrollTitle">
+      <div class="direction-heading"><h3 id="loadingPayrollTitle">Loading Crew Payroll</h3></div>
+      <div class="direction-body">
+        <div class="scroll employee-cost-table" tabindex="0" aria-label="Loading crew hours and costs">
+          <table><thead><tr><th scope="col">Role</th><th scope="col">Crew</th><th scope="col">Day hours</th><th scope="col">OT hours</th><th scope="col">Total hours</th><th scope="col">Day cost (LKR)</th><th scope="col">OT cost (LKR)</th><th scope="col">Total cost (LKR)</th></tr></thead>
+          <tbody id="loadingPayrollRows"></tbody><tfoot id="loadingPayrollTotal"></tfoot></table>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
 <section class="panel" id="ratePanel" hidden>
   <h2>Manpower agent rates</h2>
   <p class="muted">LKR per operation for the selected report month. Both applies the entered rate to Loading and Unloading.</p>
   <form class="controls" id="rateForm">
-    <label>Agent<select id="rateAgent" required></select></label>
+    <label>Manpower agent<select id="rateAgent" required></select></label>
     <label>Vehicle type<select id="rateVehicle" required></select></label>
     <label>Operation<select id="rateDirection"><option value="loading">Loading</option><option value="unloading">Unloading</option><option value="both">Both (Loading + Unloading)</option></select></label>
     <label>Rate applies to<select id="rateScope">
@@ -260,20 +414,12 @@ main select option:checked{background:#dceaff;color:#142844}
   <p id="rateScopeLabel" class="muted"></p>
   <p id="rateStatus" role="status"></p>
 </section>
-<section class="panel" id="crewActivity" hidden>
-  <div class="section-head"><h2>Crew activity</h2>
-    <label>Role<select id="crewActivityRole"><option value="">All roles</option><option value="supervisors">Supervisor</option><option value="clerks">Tally Clerk</option><option value="operators">Operator</option></select></label>
-  </div>
-  <div class="scroll" tabindex="0" aria-label="Crew activity table"><table><thead><tr>
-    <th scope="col">EPF</th><th scope="col">Role</th><th scope="col">Loading hours</th><th scope="col">Unloading hours</th>
-    <th scope="col">Loading vehicles by type</th><th scope="col">Unloading vehicles by type</th>
-  </tr></thead><tbody id="crewActivityRows"></tbody></table></div>
-</section>
 <section class="panel" id="register" hidden>
-  <h2>Tally Register</h2>
+  <h2 id="registerTitle">Tally Register</h2>
+  <p id="manpowerReportTotal" class="muted" role="status"></p>
   <p id="matchCount" class="muted" aria-live="polite"></p>
   <div class="scroll" tabindex="0" aria-label="Operations table"><table>
-    <thead><tr><th scope="col">Tally #</th><th scope="col">Department</th><th scope="col">Customer</th><th scope="col">Operation</th><th scope="col">Vehicle type</th><th scope="col">Agency</th><th scope="col">Start</th></tr></thead>
+    <thead><tr><th scope="col">Tally #</th><th scope="col">Department</th><th scope="col">Customer</th><th scope="col">Operation</th><th scope="col">Vehicle type</th><th scope="col">Agency</th><th scope="col">Start</th><th id="manpowerRateColumn" scope="col" hidden>Cost (LKR)</th></tr></thead>
     <tbody id="rows"></tbody>
   </table></div>
   <div class="controls"><button id="previous" type="button">Previous</button><button id="next" type="button">Next</button></div>
@@ -289,6 +435,17 @@ main select option:checked{background:#dceaff;color:#142844}
 </section>
 </main>
 <dialog id="operation" aria-labelledby="operationTitle"><form method="dialog"><button>Close</button></form><h2 id="operationTitle"></h2><dl id="detail"></dl></dialog>
+<dialog id="payrollIssuesDialog" aria-labelledby="payrollIssuesTitle">
+  <div class="section-head">
+    <h2 id="payrollIssuesTitle">Payroll Issues</h2>
+    <div class="report-actions"><button id="downloadPayrollIssues" type="button" class="primary" disabled>Download Excel</button><form method="dialog"><button>Close</button></form></div>
+  </div>
+  <p id="payrollIssueSummary" class="muted" role="status"></p>
+  <div id="payrollIssueTable" class="scroll" tabindex="0" aria-label="Payroll issues by operation" hidden>
+    <table><thead id="payrollIssueHead"></thead><tbody id="payrollIssueRows"></tbody></table>
+  </div>
+  <p id="payrollIssueStatus" role="status"></p>
+</dialog>
 <dialog id="departmentReport" aria-labelledby="departmentReportTitle">
   <div class="section-head"><h2 id="departmentReportTitle">Department Report</h2><form method="dialog"><button>Close</button></form></div>
   <p class="muted" id="departmentReportScope"></p>
@@ -296,20 +453,26 @@ main select option:checked{background:#dceaff;color:#142844}
   <button id="readDepartmentReport" type="button" class="primary">Listen to summary</button>
   <p id="departmentVoiceStatus" class="muted" role="status"></p>
 </dialog>
-<main id="efficiency" class="efficiency" aria-labelledby="efficiencyTitle" hidden>
-  <div class="section-head">
-    <h1 id="efficiencyTitle" tabindex="-1">Labour Efficiency</h1>
-    <div class="efficiency-nav">
-      <button id="toggleIdleHours" type="button" aria-pressed="false">Idle Hours Analysis</button>
-      <button id="backToOperations" type="button">← Back to Labour Report</button>
-    </div>
-  </div>
+<main id="efficiency" class="efficiency" aria-label="Labour Efficiency" hidden>
+  <div class="efficiency-actions"><button id="toggleIdleHours" type="button" hidden>Idle Hours Analysis</button></div>
   <p id="efficiencyStatus" class="muted" role="status"></p>
   <section id="idleSummary" class="labour-trend idle-summary" aria-labelledby="idleTitle" hidden>
-    <h2 id="idleTitle">Monthly Idle Hours by Role</h2>
-    <p class="muted">Idle hours are monthly payroll hours minus recorded Day hours. They may include work outside this report.</p>
-    <div id="idleChart" class="idle-chart"></div>
-    <div class="idle-ring-legend" aria-label="Photo ring colors"><span class="efficiency-day">Day</span><span class="efficiency-ot">OT</span><span class="idle-value">Idle</span></div>
+    <div class="idle-summary-layout">
+      <div>
+        <h2 id="idleTitle">Monthly Idle Hours by Role</h2>
+        <p class="muted">Idle hours start from payroll hours minus recorded Day hours. Role deductions remove non-idle time from that balance.</p>
+        <div id="idleChart" class="idle-chart"></div>
+        <div class="idle-ring-legend" aria-label="Photo ring colors"><span class="efficiency-day">Day</span><span class="efficiency-ot">OT</span><span class="idle-value">Idle</span></div>
+      </div>
+      <form id="idleAdjustments" class="idle-adjustments" aria-labelledby="idleAdjustmentTitle">
+        <h3 id="idleAdjustmentTitle">Monthly Idle Deduction</h3>
+        <label>Supervisor <input name="supervisors" type="number" min="0" step="any" required></label>
+        <label>Tally Clerk <input name="clerks" type="number" min="0" step="any" required></label>
+        <label>Operator <input name="operators" type="number" min="0" step="any" required></label>
+        <button type="submit">Apply Hours</button>
+        <p id="idleAdjustmentStatus" role="status"></p>
+      </form>
+    </div>
   </section>
   <div id="efficiencyTrends" class="labour-trends">
   <section class="labour-trend" aria-labelledby="labourCostTrendTitle">
@@ -351,10 +514,10 @@ main select option:checked{background:#dceaff;color:#142844}
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./jszip.min.js"></script>
-<script src="./excel-workbook.js"></script>
+<script src="./excel-workbook.js?v=payroll-issues-navy"></script>
 <script src="./labour-import.js"></script>
 <script src="./labour-shared.js?v=rate-scopes"></script>
-<script src="./labour-efficiency.js?v=monthly-idle-activity"></script>
-<script src="./labour-register.js?v=efficiency-idle-totals"></script>
+<script src="./labour-efficiency.js?v=labour-report-admin-release"></script>
+<script src="./labour-register.js?v=labour-payroll-admin-notes"></script>
 </body>
 </html>

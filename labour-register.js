@@ -2,6 +2,23 @@
 
 (() => {
   const el = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const manpowerView = params.get('mode')==='manpower';
+  const requestedMonth = params.get('month');
+  let openRequestedPayrollIssues = !manpowerView && params.get('report')==='payroll-issues';
+  const fromCircuit = params.get('from')==='circuit';
+  if (manpowerView) {
+    document.documentElement.dataset.manpowerView = '';
+    el('labourReportHeading').textContent = 'Manpower Cost';
+    el('registerTitle').textContent = 'Monthly Manpower Operations';
+    el('manpowerRateColumn').hidden = false;
+  }
+  if (fromCircuit) {
+    const dashboard = document.querySelector('header a');
+    dashboard.href = './index.html?view=circuit';
+    dashboard.textContent = '← Back to Dashboard';
+  }
+
   const make = (tag, value) => Object.assign(document.createElement(tag), {textContent:value});
   const monthLabel = new Intl.DateTimeFormat('en-LK',{month:'long',timeZone:'UTC'});
   const monthNames = Array.from({length:12},(_,index)=>monthLabel.format(new Date(Date.UTC(2026,index,1))));
@@ -34,13 +51,6 @@
   const localMonths = new Map();
   let rates = new Map();
   const keys = row => JSON.stringify([row.agent,row.vehicleType,row.direction,row.department??'',row.customer??'']);
-  function applicableRate(row) {
-    const {agent,vehicleType,direction,account,customer} = row;
-    const base = {agent,vehicleType,direction};
-    return (account&&customer ? rates.get(keys({...base,department:account,customer})) : undefined)
-      ?? (account ? rates.get(keys({...base,department:account})) : undefined)
-      ?? rates.get(keys(base));
-  }
   const hourText = new Intl.NumberFormat('en-LK',{minimumFractionDigits:1,maximumFractionDigits:2});
   const currency = new Intl.NumberFormat('en-LK',{style:'currency',currency:'LKR'});
   const elapsed = row => (Date.parse(row.end+'Z')-Date.parse(row.start+'Z'))/3600000;
@@ -52,11 +62,6 @@
 
   // The workbook stores the customer name before its comma-separated address.
   const shortCustomer = value => String(value??'').split(',')[0].trim() || String(value??'').trim();
-  const vehicleTypes = rows => {
-    const counts = new Map();
-    for (const row of rows) counts.set(row.vehicleType || 'Unclassified',(counts.get(row.vehicleType || 'Unclassified')??0)+1);
-    return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([type,count])=>labourVehicleLabel(type)+' '+count).join(' · ') || '—';
-  };
   function refreshCustomers() {
     const account = el('account').value;
     const select = el('customerFilter');
@@ -112,35 +117,138 @@
     el('departmentNarrative').replaceChildren(...departmentSummary.map(sentence=>make('p',sentence)));
   }
 
+  function agencyRate(row) {
+    const lookup = (department,customer)=>rates.get(keys({...row,department,customer}));
+    return lookup(row.account,row.customer) ?? lookup(row.account,'') ?? lookup('','');
+  }
+
+  function agencyScopeRows() {
+    const department = el('account').value;
+    const customer = el('customerFilter').value;
+    return operations.filter(row=>row.agent && (!department || row.account===department) &&
+      (!customer || row.customer===customer));
+  }
+
+  function refreshAgencyOptions() {
+    const selector = el('rateAgent');
+    const selected = selector.value;
+    const rows = manpowerView ? agencyScopeRows() : operations;
+    const agents = [...new Set(rows.map(row=>row.agent).filter(Boolean))].sort();
+    selector.replaceChildren(...agents.map(agent=>new Option(agent)));
+    if (agents.includes(selected)) selector.value = selected;
+    el('ratePanel').hidden = !agents.length;
+  }
+
+  function manpowerCost(rows) {
+    let cents = 0;
+    let priced = 0;
+    let missing = 0;
+    for (const row of rows) {
+      if (!row.agent) continue;
+      const rate = agencyRate(row);
+      if (!Number.isFinite(rate)) {
+        missing++;
+        continue;
+      }
+      cents += Math.round(rate*100);
+      priced++;
+    }
+    return {amount:priced || !missing ? cents/100 : null,missing};
+  }
+
+  function updateTotalCost(labour, manpower, labourIncomplete=false) {
+    const total = el('combinedTotalCost');
+    if (!total) return;
+    el('combinedLabourCost').textContent = labour===null?'—':currency.format(labour);
+    el('combinedManpowerCost').textContent = manpower.amount===null?'—':currency.format(manpower.amount);
+    const amounts = [labour,manpower.amount].filter(amount=>amount!==null);
+    const cents = amounts.reduce((sum,amount)=>sum+Math.round(amount*100),0);
+    total.textContent = amounts.length ? currency.format(cents/100) : '—';
+    const share = el('combinedCostShare');
+    share.hidden = amounts.length!==2 || cents<=0;
+    if (!share.hidden) {
+      const labourShare = 100*Math.round(labour*100)/cents;
+      const rounded = Math.round(labourShare*10);
+      share.style.setProperty('--labour-share',labourShare+'%');
+      el('labourCostShare').textContent = 'Labour '+(rounded/10).toFixed(1)+'%';
+      el('manpowerCostShare').textContent = 'Manpower '+((1000-rounded)/10).toFixed(1)+'%';
+    }
+    const coverage = el('combinedCostCoverage');
+    coverage.textContent = [labour===null?'Payroll costs unavailable':labourIncomplete?'Some payroll costs unavailable':'',
+      manpower.missing ? 'Manpower: '+manpower.missing+' agency operation'+(manpower.missing===1?'':'s')+' without a rate':''].filter(Boolean).join(' · ');
+    coverage.hidden = !coverage.textContent;
+  }
+
   function totals(rows) {
     const count = {loading:0,unloading:0};
     const time = {loading:0,unloading:0};
-    let cost = 0;
-    let missing = 0;
     for (const row of rows) {
       const rowHours = elapsed(row);
       count[row.direction]++;
       time[row.direction] += rowHours;
-      if (row.agent) {
-        const rate = applicableRate(row);
-        if (rate === undefined) missing++;
-        else cost += Math.round(rate*100);
-      }
-
     }
     updateDepartmentSummary(rows,count,time);
     const metrics = [
-      ['Loading vehicles',count.loading.toLocaleString('en-LK'),'Total loading time · '+duration(time.loading)],
-      ['Unloading vehicles',count.unloading.toLocaleString('en-LK'),'Total unloading time · '+duration(time.unloading)],
-      ['Manpower cost',currency.format(cost/100),missing ? missing+' operations missing rates' : 'Rates matched']
+      ['loading','Loading vehicles',count.loading.toLocaleString('en-LK'),'Total loading time · '+duration(time.loading)],
+      ['unloading','Unloading vehicles',count.unloading.toLocaleString('en-LK'),'Total unloading time · '+duration(time.unloading)],
+      ...(role==='payroll_admin'?[['total']]:[])
     ];
-    el('metrics').replaceChildren(...metrics.map(([label,value,note]) => {
-      const item = make('article',label);
-      item.className = 'metric';
-      item.append(make('strong',value));
-      if (note) item.append(make('span',note));
+    el('metrics').replaceChildren(...metrics.map(([kind,label,value,note]) => {
+      const item = make('article','');
+      item.className = 'metric metric-'+kind;
+      if (kind==='total') {
+        item.append(...[
+          ['Total Labour Cost','combinedLabourCost'],
+          ['Manpower Cost','combinedManpowerCost'],
+          ['Total Cost','combinedTotalCost']
+        ].map(([title,id])=>{
+          const cell = make('div','');
+          cell.className = 'metric-total-cell';
+          const amount = make('strong','—');
+          amount.id = id;
+          const heading = make('div',title);
+          heading.className = 'metric-card-label';
+          cell.append(heading,amount);
+          return cell;
+        }));
+        const share = make('div','');
+        share.id = 'combinedCostShare';
+        share.hidden = true;
+        const bar = make('div','');
+        bar.className = 'combined-cost-bar';
+        bar.setAttribute('aria-hidden','true');
+        const legend = make('div','');
+        legend.className = 'combined-cost-legend';
+        for (const id of ['labourCostShare','manpowerCostShare']) {
+          const label = make('span','');
+          label.id = id;
+          legend.append(label);
+        }
+        share.append(bar,legend);
+        item.append(share);
+        return item;
+      }
+      const amount = make('strong',value);
+      const summary = make('div','');
+      const heading = make('div',label);
+      heading.className = 'metric-card-label';
+      summary.className = 'metric-vehicles';
+      summary.append(heading,amount,make('span',note));
+      item.append(summary);
+      if (role==='payroll_admin' && kind!=='total') {
+        const labour = make('div','');
+        labour.className = 'metric-labour-cost';
+        const cost = make('strong','—');
+        cost.id = kind+'LabourCost';
+        const title = make('div',kind==='loading'?'Loading labour cost':'Unloading labour cost');
+        title.className = 'metric-card-label';
+        labour.append(title,cost);
+        item.append(labour);
+      }
       return item;
     }));
+    if (role==='payroll_admin') updateTotalCost(null,manpowerCost(rows));
+    else el('combinedCostCoverage').hidden = true;
     const byDirection = {loading:new Map(),unloading:new Map()};
     for (const row of rows) {
       const types = byDirection[row.direction];
@@ -186,40 +294,6 @@
     }
   }
 
-  function renderCrewActivity(rows) {
-    const selectedRole = el('crewActivityRole').value;
-    const roles = [['supervisors','Supervisor'],['clerks','Tally Clerk'],['operators','Operator']];
-    const result = [];
-    for (const [field,role] of roles) {
-      if (selectedRole && selectedRole!==field) continue;
-      const crew = new Map();
-      for (const row of rows) {
-        const ids = new Set(row[field].map(epf=>String(epf).trim().replace(/^0+(?=\d)/,'')));
-        for (const epf of ids) {
-          if (!/^[1-9]\d*$/.test(epf)) continue;
-          if (!crew.has(epf)) crew.set(epf,{loading:[],unloading:[]});
-          crew.get(epf)[row.direction].push(row);
-        }
-      }
-      for (const [epf,visits] of [...crew].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}))) {
-        const tr = document.createElement('tr');
-        tr.append(...[epf,role,duration(visits.loading.reduce((sum,row)=>sum+elapsed(row),0)),
-          duration(visits.unloading.reduce((sum,row)=>sum+elapsed(row),0)),
-          visits.loading.length+' · '+vehicleTypes(visits.loading),
-          visits.unloading.length+' · '+vehicleTypes(visits.unloading)].map(value=>make('td',value)));
-        result.push(tr);
-      }
-    }
-    if (!result.length) {
-      const row = document.createElement('tr');
-      const cell = make('td','No crew activity for these filters.');
-      cell.colSpan = 6;
-      row.append(cell);
-      result.push(row);
-    }
-    el('crewActivityRows').replaceChildren(...result);
-  }
-
   const showOperation = row => {
     el('operationTitle').textContent = 'Tally # ' + row.tally;
     const details = [
@@ -238,17 +312,23 @@
     const query = el('query').value.trim().toLowerCase();
     const account = el('account').value;
     const customer = el('customerFilter').value;
-    const direction = el('direction').value;
-    const source = el('source').value;
+    const agent = el('rateAgent').value;
     const matches = operations.filter(row => (!account || row.account === account) &&
       (!customer || row.customer === customer) &&
-      (!direction || row.direction === direction) &&
-      (!source || Boolean(row.agent) === (source === 'agency')) &&
+      (!manpowerView || Boolean(agent) && row.agent===agent) &&
       (!query || [row.tally,row.customer,row.account,row.reference,row.container,row.vehicle,row.agent,
         ...row.operators,...row.clerks,...row.supervisors].some(value => value.toLowerCase().includes(query))));
     filteredRows = matches;
-    totals(matches);
-    renderCrewActivity(matches);
+    if (manpowerView) {
+      const total = manpowerCost(matches);
+      el('manpowerReportTotal').textContent = matches.length
+        ? 'Recorded manpower cost · '+(total.amount===null?'—':currency.format(total.amount))+
+          (total.missing?' · '+total.missing+' without rates':'')
+        : '';
+    } else {
+      totals(matches);
+      refreshCrewPayrollScope();
+    }
     const first = page * pageSize;
     const visible = matches.slice(first,first + pageSize).map(row => {
       const tr = document.createElement('tr');
@@ -260,6 +340,12 @@
       const customer = make('td',shortCustomer(row.customer) || '—');
       customer.title = row.customer || '';
       tr.append(cell,make('td',row.account),customer,...[row.direction,labourVehicleLabel(row.vehicleType),row.agent,row.start.replace('T',' ')].map(value=>make('td',value || '—')));
+      if (manpowerView) {
+        const rate = agencyRate(row);
+        tr.append(make('td',Number.isFinite(rate)?currency.format(rate):'—'));
+        const labels = ['Tally #','Department','Customer','Operation','Vehicle type','Agency','Start','Cost (LKR)'];
+        for (const [index,cell] of [...tr.cells].entries()) cell.dataset.column = labels[index];
+      }
       return tr;
     });
     el('rows').replaceChildren(...visible);
@@ -290,13 +376,193 @@
   function refreshRateFields() {
     const agent = el('rateAgent').value;
     const previousType = el('rateVehicle').value;
-    const types = [...new Set(operations.filter(row=>row.agent===agent).map(row=>row.vehicleType).filter(Boolean))].sort();
+    const candidates = manpowerView ? agencyScopeRows() : operations;
+    const types = [...new Set(candidates.filter(row=>row.agent===agent).map(row=>row.vehicleType).filter(Boolean))].sort();
     el('rateVehicle').replaceChildren(...types.map(type=>new Option(labourVehicleLabel(type),type)));
     if (types.includes(previousType)) el('rateVehicle').value = previousType;
     const vehicleType = el('rateVehicle').value;
     const scope = currentRateScope();
     const selected = rateDirections(el('rateDirection').value).map(direction=>rates.get(keys({agent,vehicleType,direction,...scope})));
     el('rateAmount').value = selected.every(rate=>rate===selected[0]) ? selected[0]??'' : '';
+  }
+
+  let crewPayrollRequest = 0;
+  let crewPayrollData = null;
+
+  function renderCrewPayroll(operations, payroll) {
+    const summary = summarisePayrollByRole(operations,payroll);
+    const costNumber = new Intl.NumberFormat('en-LK',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const formatCost = value=>value.amount===null?'—':costNumber.format(value.amount);
+    function cells(row) {
+      const tr = document.createElement('tr');
+      const label = make('th',row.label);
+      label.scope = 'row';
+      tr.append(label,...[row.count,duration(row.day),duration(row.ot),duration(row.day+row.ot),
+        formatCost(row.dayCost),formatCost(row.otCost),formatCost(row.cost)].map(value=>make('td',value)));
+      return tr;
+    }
+    const directionCosts = [];
+    let incomplete = false;
+    for (const [direction,groups] of Object.entries(summary)) {
+      const combine = field => {
+        const known = groups.filter(row=>row[field].amount!==null);
+        return {amount:known.length?known.reduce((sum,row)=>sum+row[field].amount,0):null,
+          incomplete:groups.some(row=>row[field].incomplete)};
+      };
+      const total = {label:'Total',count:groups.reduce((sum,row)=>sum+row.count,0),
+        day:groups.reduce((sum,row)=>sum+row.day,0),ot:groups.reduce((sum,row)=>sum+row.ot,0),
+        dayCost:combine('dayCost'),otCost:combine('otCost'),cost:combine('cost')};
+      el(direction+'PayrollRows').replaceChildren(...groups.map(cells));
+      el(direction+'PayrollTotal').replaceChildren(cells(total));
+      el(direction+'LabourCost').textContent = total.cost.amount===null?'—':currency.format(total.cost.amount);
+      if (total.cost.amount!==null) directionCosts.push(total.cost.amount);
+      incomplete ||= total.cost.incomplete;
+    }
+    const labour = directionCosts.length ? directionCosts.reduce((sum,amount)=>sum+amount,0) : null;
+    updateTotalCost(labour,manpowerCost(operations),incomplete);
+  }
+
+  function refreshCrewPayrollScope() {
+    if (el('crewPayroll').hidden || role!=='payroll_admin') return;
+    const department = el('account').value;
+    const customer = el('customerFilter').value;
+    el('crewPayrollMonth').textContent = [reportMonth,department||'All departments',customer?shortCustomer(customer):'All customers'].join(' · ');
+    renderCrewPayroll(filteredRows,crewPayrollData);
+  }
+
+  const payrollIssueColumns = ['Month','EPF','Role','Issue','Tally #','Reference No.','Vehicle Registration',
+    'Container No.','Department','Customer','Operation','Start'];
+  const issueCrewRoles = [['Supervisor','supervisors'],['Tally Clerk','clerks'],['Operator','operators']];
+  const normalizeIssueEpf = value=>String(value??'').trim().replace(/^0+(?=\d)/,'');
+  let payrollIssueReport = {status:'',rows:[]};
+
+  function collectPayrollIssues(operations, payroll) {
+    const people = new Map(payroll.records.map(([epf,person])=>[normalizeIssueEpf(epf),person]));
+    const priced = value=>Number.isFinite(value) && value>=0;
+    return operations.flatMap(operation=>{
+      const issues = [];
+      for (const [label,field] of issueCrewRoles) {
+        const epfs = new Set((operation[field]??[]).map(normalizeIssueEpf).filter(epf=>epf && epf!=='0'));
+        for (const epf of epfs) {
+          const person = people.get(epf);
+          const validRegular = priced(person?.regularPay) || priced(person?.basic) && priced(person?.allowance);
+          const reason = !/^[1-9]\d*$/.test(epf) ? 'Invalid EPF number'
+            : !people.has(epf) ? 'EPF missing from monthly payroll'
+            : !priced(person?.basic) || !validRegular ? 'Payroll pay rate missing' : '';
+          if (reason) issues.push({epf,role:label,reason,operation});
+        }
+      }
+      return issues;
+    });
+  }
+
+  function payrollIssueValues({epf,role,reason,operation}, month) {
+    return [month,epf,role,reason,operation.tally,operation.reference,operation.vehicle,
+      operation.container,operation.account,operation.customer,operation.direction,operation.start.replace('T',' ')];
+  }
+
+  function paintPayrollIssues() {
+    const {status,month,rows} = payrollIssueReport;
+    el('payrollIssueSummary').textContent = status;
+    el('payrollIssueTable').hidden = !rows.length;
+    el('downloadPayrollIssues').disabled = !rows.length;
+    el('payrollIssueRows').replaceChildren(...rows.map(issue=>{
+      const tr = make('tr','');
+      tr.append(...payrollIssueValues(issue,month).map(value=>make('td',value||'—')));
+      return tr;
+    }));
+  }
+
+  function setPayrollIssueReport(status, rows=[]) {
+    payrollIssueReport = {month:reportMonth,status,rows};
+    const operationsWithIssues = new Set(rows.map(issue=>issue.operation.tally)).size;
+    el('openPayrollIssues').textContent = operationsWithIssues ? 'Payroll Issues · '+operationsWithIssues : 'Payroll Issues';
+    if (el('payrollIssuesDialog').open) paintPayrollIssues();
+  }
+
+  const issueTableHeading = make('tr','');
+  issueTableHeading.append(...payrollIssueColumns.map(label=>{
+    const cell = make('th',label);
+    cell.scope = 'col';
+    return cell;
+  }));
+  el('payrollIssueHead').append(issueTableHeading);
+  const canReviewPayrollIssues = ()=>role==='payroll_admin' && !manpowerView;
+  function updatePayrollIssuesAccess() {
+    el('openPayrollIssues').hidden = !canReviewPayrollIssues() || !operations.length;
+    if (!canReviewPayrollIssues()) {
+      if (el('payrollIssuesDialog').open) el('payrollIssuesDialog').close();
+      setPayrollIssueReport('');
+      el('payrollIssueRows').replaceChildren();
+    }
+  }
+
+  function openPayrollIssues() {
+    if (!canReviewPayrollIssues() || !operations.length || el('payrollIssuesDialog').open) return;
+    el('payrollIssueStatus').textContent = '';
+    paintPayrollIssues();
+    el('payrollIssuesDialog').showModal();
+  }
+  el('openPayrollIssues').addEventListener('click',openPayrollIssues);
+  el('downloadPayrollIssues').addEventListener('click',async()=>{
+    const report = payrollIssueReport;
+    if (!canReviewPayrollIssues() || !report.rows.length || report.month!==reportMonth) return;
+    const button = el('downloadPayrollIssues');
+    const status = el('payrollIssueStatus');
+    button.disabled = true;
+    status.textContent = 'Preparing Excel…';
+    try {
+      const data = report.rows.map(issue=>payrollIssueValues(issue,report.month));
+      const blob = await writePayrollWorkbook([['Payroll Issues',[payrollIssueColumns,...data]]]);
+      if (!canReviewPayrollIssues() || payrollIssueReport!==report) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'GTL-Labour-Payroll-Issues-'+report.month+'.xlsx';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = 'Excel download failed: '+error.message;
+    } finally {
+      button.disabled = !payrollIssueReport.rows.length;
+    }
+  });
+
+  async function loadCrewPayroll() {
+    const request = ++crewPayrollRequest;
+    el('crewPayroll').hidden = role!=='payroll_admin' || !operations.length;
+    if (el('crewPayroll').hidden) return;
+    const month = reportMonth;
+    setPayrollIssueReport('Checking '+month+' payroll against uploaded operations…');
+    if (openRequestedPayrollIssues) {
+      openRequestedPayrollIssues = false;
+      openPayrollIssues();
+    }
+    el('crewPayrollStatus').textContent = 'Loading monthly payroll…';
+    refreshCrewPayrollScope();
+    try {
+      const {data,error} = await labourClient.rpc('gtl_monthly_payroll',{payroll_month:month,epfs:[]});
+      if (error) throw error;
+      if (request!==crewPayrollRequest || role!=='payroll_admin') return;
+      crewPayrollData = data;
+      refreshCrewPayrollScope();
+      if (data?.records?.length) {
+        const issues = collectPayrollIssues(operations,data);
+        const affected = new Set(issues.map(issue=>issue.operation.tally)).size;
+        const unmatched = new Set(issues.filter(issue=>issue.reason==='EPF missing from monthly payroll').map(issue=>issue.epf)).size;
+        setPayrollIssueReport(month+' · '+issues.length+' issues · '+affected+' affected operations · '+unmatched+' unmatched EPFs',issues);
+      } else {
+        setPayrollIssueReport('Monthly payroll was not found for '+month+'.');
+      }
+      el('crewPayrollStatus').textContent = data?.records?.length
+        ? 'Crew counts are distinct within each role. Costs are based on available payroll records.'
+        : 'Monthly payroll was not found. Recorded hours are available.';
+    } catch {
+      if (request===crewPayrollRequest) el('crewPayrollStatus').textContent = 'Monthly payroll could not load. Recorded hours are available.';
+    }
   }
 
   function showMonth(month, rows, nextRates) {
@@ -306,18 +572,17 @@
       .sort((a,b)=>b.start.localeCompare(a.start));
     page = 0;
     el('query').value = '';
-    for (const id of ['direction','source']) el(id).value = '';
     el('account').replaceChildren(new Option('All departments',''),
       ...[...new Set(operations.map(row=>row.account))].sort().map(account=>new Option(account)));
     refreshCustomers();
-    const agents = [...new Set(operations.map(row=>row.agent).filter(Boolean))].sort();
-    el('rateAgent').replaceChildren(...agents.map(agent=>new Option(agent)));
-    el('ratePanel').hidden = !agents.length;
+    refreshAgencyOptions();
     el('rateStatus').textContent = role==='payroll_admin'?'':'Shared rates are editable by payroll administrators.';
-    for (const field of el('rateForm').elements) field.disabled = role!=='payroll_admin';
+    el('rateAmount').disabled = role!=='payroll_admin';
+    el('rateForm').querySelector('button[type="submit"]').disabled = role!=='payroll_admin';
     refreshRateFields();
-    for (const id of ['reportFilters','metrics','register','workload','crewActivity']) el(id).hidden = false;
+    for (const id of ['reportFilters','metrics','register','workload']) el(id).hidden = false;
     el('openEfficiency').disabled = !operations.length;
+    updatePayrollIssuesAccess();
     render();
   }
 
@@ -326,13 +591,19 @@
     if (!month) return;
     const version = ++loadVersion;
     const local = localMonths.get(month);
+    crewPayrollRequest++;
+    crewPayrollData = null;
+    setPayrollIssueReport('Checking monthly payroll…');
+    el('crewPayroll').hidden = true;
     el('lastUpload').textContent = 'No shared upload loaded for '+month+'.';
-    el('sharedStatus').textContent = 'Loading '+month+'…';
+    el('sharedStatus').textContent = '';
     showMonth(month,local?.operations??[],local?.rates??new Map());
     try {
       const activeRole = await labourRole();
       if (version!==loadVersion) return;
       role = activeRole;
+      if (role!=='payroll_admin') el('combinedCostCoverage').hidden = true;
+      updatePayrollIssuesAccess();
       el('saveMonth').hidden = !pending || role!=='payroll_admin';
       if (!role) {
         el('sharedStatus').textContent = local?'Local import preview. Sign in on the dashboard to access shared records.':'Sign in on the dashboard to access shared records, or preview a workbook below.';
@@ -354,13 +625,14 @@
       const monthlyRates = new Map(shared.rates.map(row=>[keys({agent:row.agent,vehicleType:row.vehicle_type,direction:row.direction,department:row.department,customer:row.customer}),Number(row.amount)]));
       if (local) local.rates = monthlyRates;
       showMonth(month,local?.operations??shared.upload?.operations??[],monthlyRates);
+      if (!manpowerView) void loadCrewPayroll();
       if (shared.upload) {
         const stamp = shared.upload.updated_at ? sriLankaTime.format(new Date(shared.upload.updated_at))+' (Sri Lanka)' : 'Time unavailable';
         el('lastUpload').textContent = 'Saved upload · '+month+' · '+(shared.upload.source_name||'Workbook')+' · '+shared.upload.operations.length+' operations · '+stamp;
       }
-      el('sharedStatus').textContent = local?'Local import preview for '+month+'.':shared.upload?'Shared data · '+month:'No shared upload for '+month+'.';
+      el('sharedStatus').textContent = local||shared.upload?'':'No report found for '+month+'.';
     } catch (error) {
-      if (version===loadVersion) el('sharedStatus').textContent = 'Shared data unavailable: '+error.message;
+      if (version===loadVersion) el('sharedStatus').textContent = 'Could not load report: '+error.message;
     }
   }
 
@@ -600,6 +872,29 @@
   }
 
   let idleMode = false;
+  let idleDeductions = {};
+  const idleDrafts = new Map();
+  const idleStorageKey = month=>'gtl-idle-deductions:'+month;
+  function loadIdleDeductions() {
+    let saved = idleDrafts.get(reportMonth);
+    if (!saved) {
+      try { saved = JSON.parse(localStorage.getItem(idleStorageKey(reportMonth))); } catch {}
+    }
+    idleDeductions = Object.fromEntries(labourTrendRoles.map(([field,label])=>{
+      const value = saved?.[label];
+      const hours = Number.isFinite(value) && value>=0 ? value : 0;
+      el('idleAdjustments').elements.namedItem(field).value = hours;
+      return [label,hours];
+    }));
+    el('idleAdjustmentStatus').textContent = '';
+  }
+
+  function employeeIdleForRole(person,label) {
+    const deduction = idleDeductions[label]??0;
+    return {...person,rawIdle:person.idle,deduction,
+      idle:person.idle===null?null:Math.max(0,person.idle-deduction)};
+  }
+
   function idleMeter(hours, scale) {
     const meter = make('span','');
     meter.className = 'idle-meter';
@@ -613,7 +908,7 @@
   function paintIdleChart(people) {
     const groups = labourTrendRoles.map(([,label])=>{
       const known = people.filter(person=>person.roles.has(label) && person.idle!==null);
-      return [label,known.length ? known.reduce((sum,person)=>sum+person.idle,0) : null];
+      return [label,known.length ? known.reduce((sum,person)=>sum+employeeIdleForRole(person,label).idle,0) : null];
     });
     const scale = Math.max(0,...groups.map(([,hours])=>hours??0));
     el('idleChart').replaceChildren(...groups.map(([label,hours])=>{
@@ -640,7 +935,8 @@
     setCount(el('profileOt'),employee.ot,value=>'Overtime '+duration(value));
     paintPhoto(null);
     const details = idleMode ? [
-      ['Payroll hours',employee.payrollHours,duration],['Idle hours',employee.idle,duration],
+      ['Payroll hours',employee.payrollHours,duration],['Recorded idle hours',employee.rawIdle,duration],
+      ['Monthly role deduction',employee.deduction,duration],['Adjusted idle hours',employee.idle,duration],
       ['Total Loading / Unloading',employee.monthly.loading+employee.monthly.unloading,value=>formatCount(value)+' vehicles'],
       ['Total worked hours',employee.monthlyWorked,duration],
       ['Loading vehicles',employee.monthly.loading,formatCount],['Loading time',employee.monthly.loadingHours,duration],
@@ -701,8 +997,9 @@
     el('efficiencyGroups').replaceChildren(...groups.map(([roleName,title])=>{
       const group = make('section','');
       group.className = 'efficiency-group';
-      const workers = people.filter(person=>person.roles.has(roleName));
-      if (idleMode) workers.sort((a,b)=>(b.idle??-1)-(a.idle??-1));
+      const matchingRole = people.filter(person=>person.roles.has(roleName));
+      const workers = idleMode ? matchingRole.map(person=>employeeIdleForRole(person,roleName))
+        .filter(person=>person.idle>0).sort((a,b)=>b.idle-a.idle) : matchingRole;
       const bar = make('div','');
       bar.className = 'efficiency-role-bar';
       const heading = make('h3',title);
@@ -719,7 +1016,7 @@
       bar.append(heading,search);
       const grid = make('div','');
       grid.className = 'efficiency-tiles';
-      const empty = make('p',workers.length?'No matching EPF.':'No employees in this selection.');
+      const empty = make('p',workers.length?'No matching EPF.':idleMode?'No employees with idle hours.':'No employees in this selection.');
       empty.setAttribute('role','status');
       empty.hidden = Boolean(workers.length);
       grid.append(empty);
@@ -728,7 +1025,10 @@
         card.type = 'button';
         card.className = 'efficiency-card';
         card.dataset.epf = person.epf;
-        card.addEventListener('click',()=>void openProfile(efficiencyPeople.get(person.epf),card));
+        card.addEventListener('click',()=>{
+          const employee = efficiencyPeople.get(person.epf);
+          void openProfile(idleMode?employeeIdleForRole(employee,roleName):employee,card);
+        });
 
         const avatar = make('span','');
         avatar.className = 'efficiency-avatar';
@@ -756,9 +1056,9 @@
         hours.append(day,setCount(make('span',''),person.day,duration),ot,setCount(make('span',''),person.ot,duration));
         const total = setCount(make('strong',''),person.worked,value=>'Total '+duration(value));
         total.className = 'efficiency-total';
-        const rank = make('span',idleMode && person.idle===null?'—':index+1);
+        const rank = make('span',index+1);
         rank.className = 'efficiency-rank';
-        rank.setAttribute('aria-label',idleMode && person.idle===null?'Unranked':'Rank '+(index+1));
+        rank.setAttribute('aria-label','Rank '+(index+1));
         card.append(rank,avatar,name,epf);
         if (idleMode) {
           const value = setCount(make('strong',''),person.idle,amount=>'Idle '+duration(amount));
@@ -897,21 +1197,59 @@
 
   function showIdleMode(enabled) {
     idleMode = enabled;
-    el('toggleIdleHours').setAttribute('aria-pressed',String(enabled));
-    el('toggleIdleHours').textContent = enabled?'Worked Hours Overview':'Idle Hours Analysis';
-    el('efficiencyTitle').textContent = enabled?'Idle Hours Analysis':'Labour Efficiency';
+    const current = el(enabled?'toggleIdleHours':'showEfficiency');
+    const previous = el(enabled?'showEfficiency':'toggleIdleHours');
+    previous.removeAttribute('aria-current');
+    current.setAttribute('aria-current','page');
+    el('efficiency').setAttribute('aria-label',enabled?'Idle Hours Analysis':'Labour Efficiency');
     el('idleSummary').hidden = !enabled;
+    el('operationsIdleStep').hidden = !enabled;
     el('efficiencyTrends').hidden = enabled;
   }
 
-  el('toggleIdleHours').addEventListener('click',()=>{
-    showIdleMode(!idleMode);
+  function navigateEfficiency(enabled) {
+    if (idleMode===enabled) return;
+    showIdleMode(enabled);
     const people = [...efficiencyPeople.values()];
-    if (idleMode) paintIdleChart(people);
+    if (idleMode) {
+      loadIdleDeductions();
+      paintIdleChart(people);
+    }
     paintEfficiency(people);
     const version = efficiencyVersion;
     animateCounts(el('efficiency'),200,()=>version===efficiencyVersion);
+    el(enabled?'toggleIdleHours':'showEfficiency').focus({preventScroll:true});
+  }
+  el('showEfficiency').addEventListener('click',()=>navigateEfficiency(false));
+  el('toggleIdleHours').addEventListener('click',()=>navigateEfficiency(true));
+
+  el('idleAdjustments').addEventListener('submit',event=>{
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    idleDeductions = Object.fromEntries(labourTrendRoles.map(([field,label])=>[label,form.elements.namedItem(field).valueAsNumber]));
+    idleDrafts.set(reportMonth,idleDeductions);
+    let message = 'Applied for '+reportMonth+' in this browser.';
+    try {
+      localStorage.setItem(idleStorageKey(reportMonth),JSON.stringify(idleDeductions));
+    } catch {
+      message = 'Applied for this session.';
+    }
+    el('idleAdjustmentStatus').textContent = message;
+    const people = [...efficiencyPeople.values()];
+    paintIdleChart(people);
+    paintEfficiency(people);
+    const version = efficiencyVersion;
+    animateCounts(el('efficiency'),200,()=>version===efficiencyVersion && idleMode);
   });
+
+  function showEfficiencyHeader(active) {
+    el('operationsTitle').hidden = active;
+    el('operationsIdleStep').hidden = !active || !idleMode;
+    for (const id of ['backToOperations','operationsEfficiencyStep','toggleIdleHours']) {
+      el(id).hidden = !active;
+    }
+  }
 
   let operationsScroll = 0;
   el('openEfficiency').addEventListener('click',async () => {
@@ -927,14 +1265,14 @@
     paintLabourTrend('labourTrend');
     el('efficiencyStatus').textContent = role?'Loading monthly payroll…':'Monthly payroll required for idle hours and labour cost.';
     operationsScroll = window.scrollY;
-    el('operationsHeader').hidden = true;
     el('operationsPage').hidden = true;
     el('efficiency').hidden = false;
+    showEfficiencyHeader(true);
     const efficiencyIsOpen = ()=>version===efficiencyVersion;
     animateCounts(el('efficiencyGroups'),200,efficiencyIsOpen);
     animateCounts(el('labourTrendLegend'),200,efficiencyIsOpen);
     window.scrollTo(0,0);
-    el('efficiencyTitle').focus({preventScroll:true});
+    el('showEfficiency').focus({preventScroll:true});
     if (!role || !labourClient) return;
     try {
       const {data,error} = await labourClient.rpc('gtl_monthly_payroll',{payroll_month:month,epfs:[]});
@@ -974,7 +1312,7 @@
     trendWeeks = [];
     el('labourTrendChart').replaceChildren();
     el('efficiency').hidden = true;
-    el('operationsHeader').hidden = false;
+    showEfficiencyHeader(false);
     el('operationsPage').hidden = false;
     el('openEfficiency').focus({preventScroll:true});
     window.scrollTo(0,operationsScroll);
@@ -1049,25 +1387,38 @@
   el('departmentReport').addEventListener('close',stopReportSpeech);
   speech?.addEventListener('voiceschanged',refreshSpeechControl);
 
-  for (const id of ['rateAgent','rateVehicle','rateDirection','rateScope']) el(id).addEventListener('change',refreshRateFields);
-  for (const id of ['monthName','monthYear']) el(id).addEventListener('change',()=>void openMonth());
-  el('loadMonth').addEventListener('click',()=>void openMonth());
+  for (const id of ['rateAgent','rateVehicle','rateDirection','rateScope']) el(id).addEventListener('change',()=>{
+    refreshRateFields();
+    if (manpowerView && id==='rateAgent') {
+      page = 0;
+      render();
+    }
+  });
+  for (const id of ['monthName','monthYear']) {
+    el(id).addEventListener('change',()=>{
+      if (selectedMonth('month')) void openMonth();
+    });
+  }
   const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit'}).formatToParts();
   const currentMonth = ['year','month'].map(type=>date.find(part=>part.type===type).value).join('-');
   for (const id of ['month','uploadMonth']) {
     el(id+'Name').replaceChildren(...monthNames.map((name,index)=>new Option(name,String(index+1).padStart(2,'0'))));
     setMonth(id,currentMonth);
   }
-  void openMonth(true);
-  for (const id of ['query','account','customerFilter','direction','source']) {
+  const hasRequestedMonth = /^(?:19|[2-9]\d)\d{2}-(?:0[1-9]|1[0-2])$/.test(requestedMonth??'');
+  if (hasRequestedMonth) setMonth('month',requestedMonth);
+  void openMonth(!hasRequestedMonth);
+  for (const id of ['query','account','customerFilter']) {
     el(id).addEventListener(id === 'query' ? 'input' : 'change',() => {
       if (id==='account') refreshCustomers();
-      if (id==='account' || id==='customerFilter') refreshRateFields();
+      if (id==='account' || id==='customerFilter') {
+        if (manpowerView) refreshAgencyOptions();
+        refreshRateFields();
+      }
       page = 0;
       render();
     });
   }
-  el('crewActivityRole').addEventListener('change',()=>renderCrewActivity(filteredRows));
   el('previous').addEventListener('click',() => {page--; render();});
   el('next').addEventListener('click',() => {page++; render();});
 })();
