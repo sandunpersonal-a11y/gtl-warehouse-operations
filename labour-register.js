@@ -458,28 +458,67 @@
     }
   });
   const costText = value => value===null?'—':currency.format(value);
+  const countValues = new WeakMap();
+  const formatCount = value=>String(Math.round(value));
+  function setCount(node, value, format) {
+    node.textContent = value===null?'—':format(value);
+    if (Number.isFinite(value)) {
+      node.setAttribute('data-count-up','');
+      countValues.set(node,{value,format});
+    } else {
+      node.removeAttribute('data-count-up');
+      countValues.delete(node);
+    }
+    return node;
+  }
+
+  function animateCounts(root, milliseconds, isOpen, delay=0) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const entries = [...root.querySelectorAll('[data-count-up]')].map(node=>[node,countValues.get(node)]);
+    const start = performance.now()+delay;
+    function paint(progress) {
+      for (const [node,{value,format}] of entries) {
+        node.textContent = format(value*progress);
+      }
+    }
+    paint(0);
+    function tick(now) {
+      if (!isOpen()) return;
+      const progress = Math.max(0,Math.min(1,(now-start)/milliseconds));
+      paint(progress);
+      if (progress<1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
   let hoursPathId = 0;
-  function setHoursRing(ring, person, rim=9, diameter=56) {
-    const share = person.worked ? person.day/person.worked : 0;
+  function setHoursRing(ring, person, rim=9, diameter=56, includeIdle=false) {
+    const hours = includeIdle ? person.monthly : person;
+    const segments = [['Day','day',hours?.day??0],['Overtime','ot',hours?.ot??0]];
+    if (includeIdle) segments.push(['Idle','idle',person.idle]);
+    const total = segments.reduce((sum,[,,value])=>sum+(value??0),0);
     ring.querySelector('.ring-percent')?.remove();
-    if (!person.worked) return;
+    if (!total) return;
 
     const width = 100*rim/diameter;
     const radius = 50-width/2;
     const fontSize = width*.76;
-    const day = Math.round(100*share);
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 100 100');
     svg.setAttribute('class','ring-percent');
     svg.setAttribute('role','img');
-    svg.setAttribute('aria-label','Day '+day+'%, Overtime '+(100-day)+'%');
     const labels = [];
-    for (const [fraction,offset,percent,isOvertime] of [
-      [share,0,day,false],[1-share,share,100-day,true]
-    ]) {
+    const captions = [];
+    let elapsed = 0;
+    for (const [name,kind,hours] of segments) {
+      const offset = elapsed/total;
+      elapsed += hours??0;
+      const fraction = (hours??0)/total;
+      const percent = Math.round(100*elapsed/total)-Math.round(100*offset);
+      captions.push(name+' '+(hours===null?'unavailable':percent+'%'));
       if (!fraction) continue;
       const arc = document.createElementNS(svg.namespaceURI,'circle');
-      arc.setAttribute('class',isOvertime?'ot-arc':'day-arc');
+      arc.setAttribute('class',kind+'-arc');
       arc.setAttribute('cx','50');
       arc.setAttribute('cy','50');
       arc.setAttribute('r',radius);
@@ -507,16 +546,16 @@
       path.setAttribute('fill','none');
 
       const text = document.createElementNS(svg.namespaceURI,'text');
-      text.setAttribute('class',isOvertime?'is-ot':'');
       text.setAttribute('font-size',size);
       text.setAttribute('text-anchor','middle');
       const label = document.createElementNS(svg.namespaceURI,'textPath');
       label.setAttribute('href','#'+path.id);
       label.setAttribute('startOffset','50%');
-      label.textContent = percent+'%';
+      setCount(label,percent,value=>formatCount(value)+'%');
       text.append(label);
       labels.push(path,text);
     }
+    svg.setAttribute('aria-label',captions.join(', '));
     svg.append(...labels);
     ring.append(svg);
   }
@@ -560,28 +599,66 @@
     el('employeePlaceholder').hidden = Boolean(photoUrl);
   }
 
+  let idleMode = false;
+  function idleMeter(hours, scale) {
+    const meter = make('span','');
+    meter.className = 'idle-meter';
+    meter.setAttribute('aria-hidden','true');
+    const fill = make('span','');
+    fill.style.width = (hours===null || !scale ? 0 : 100*hours/scale)+'%';
+    meter.append(fill);
+    return meter;
+  }
+
+  function paintIdleChart(people) {
+    const groups = labourTrendRoles.map(([,label])=>{
+      const known = people.filter(person=>person.roles.has(label) && person.idle!==null);
+      return [label,known.length ? known.reduce((sum,person)=>sum+person.idle,0) : null];
+    });
+    const scale = Math.max(0,...groups.map(([,hours])=>hours??0));
+    el('idleChart').replaceChildren(...groups.map(([label,hours])=>{
+      const row = make('div','');
+      row.className = 'idle-chart-row';
+      const value = setCount(make('strong',''),hours,duration);
+      value.className = 'idle-value';
+      row.append(make('span',label),idleMeter(hours,scale),value);
+      return row;
+    }));
+  }
+
   async function openProfile(employee, card) {
     const origin = card.getBoundingClientRect();
     const current = {employee};
     profile = current;
     el('employeeName').textContent = employee.name || 'Employee';
     el('employeeEpf').textContent = 'EPF '+employee.epf+' · '+[...employee.roles].join(' / ');
-    setHoursRing(el('employeePhoto').parentElement,employee,12,120);
-    el('profileDay').textContent = 'Day '+duration(employee.day);
-    el('profileOt').textContent = 'Overtime '+duration(employee.ot);
+    const portrait = el('employeePhoto').parentElement;
+    setHoursRing(portrait,employee,12,120,idleMode);
+    el('employeeTitle').textContent = idleMode?'Idle Hours Profile':'Employee profile';
+    el('profileHours').hidden = idleMode;
+    setCount(el('profileDay'),employee.day,value=>'Day '+duration(value));
+    setCount(el('profileOt'),employee.ot,value=>'Overtime '+duration(value));
     paintPhoto(null);
-    el('employeeNumbers').replaceChildren(...[
-      ['Total work hours',duration(employee.worked)],['Day hours',duration(employee.day)],['Overtime hours',duration(employee.ot)],
-      ['Idle / unallocated',employee.idle===null?'—':duration(employee.idle)],
-      ['Loading vehicles',employee.loading],['Unloading vehicles',employee.unloading],
-      ['Total vehicles',employee.vehicles],['Monthly basic pay',costText(employee.basic)],
-      ['Day cost',costText(employee.dayCost)],['OT cost',costText(employee.otCost)],['Labour cost',costText(employee.cost)]
-    ].flatMap(([label,value])=>[make('dt',label),make('dd',value)]));
-    el('photoForm').hidden = role!=='payroll_admin';
+    const details = idleMode ? [
+      ['Payroll hours',employee.payrollHours,duration],['Idle hours',employee.idle,duration],
+      ['Total Loading / Unloading',employee.monthly.loading+employee.monthly.unloading,value=>formatCount(value)+' vehicles'],
+      ['Total worked hours',employee.monthlyWorked,duration],
+      ['Loading vehicles',employee.monthly.loading,formatCount],['Loading time',employee.monthly.loadingHours,duration],
+      ['Unloading vehicles',employee.monthly.unloading,formatCount],['Unloading time',employee.monthly.unloadingHours,duration]
+    ] : [
+      ['Total work hours',employee.worked,duration],['Day hours',employee.day,duration],['Overtime hours',employee.ot,duration],
+      ['Idle / unallocated',employee.idle,duration],
+      ['Loading vehicles',employee.loading,formatCount],['Unloading vehicles',employee.unloading,formatCount],
+      ['Total vehicles',employee.vehicles,formatCount],['Monthly basic pay',employee.basic,costText],
+      ['Day cost',employee.dayCost,costText],['OT cost',employee.otCost,costText],['Labour cost',employee.cost,costText]
+    ];
+    el('employeeNumbers').replaceChildren(...details.flatMap(([label,value,format])=>[make('dt',label),setCount(make('dd',''),value,format)]));
+    el('photoForm').hidden = idleMode || role!=='payroll_admin';
     el('photoFile').value = '';
     el('photoStatus').textContent = '';
     const dialog = el('employee');
     dialog.showModal();
+    const profileIsOpen = ()=>profile===current && dialog.open;
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const target = dialog.getBoundingClientRect();
       const x = origin.left + origin.width/2 - target.left - target.width/2;
@@ -591,12 +668,21 @@
         {transform:'translate('+x+'px,'+y+'px) scale('+scale+')',opacity:.25},
         {transform:'none',opacity:1}
       ],{duration:340,easing:'cubic-bezier(.2,.75,.25,1)'});
+      animateCounts(dialog,200,profileIsOpen,340);
     }
     const data = await downloadEmployeePhoto(employee.epf);
     if (data && profile===current && !current.photoUpdated) paintPhoto(data);
   }
 
+  function clearEfficiencyPhotos() {
+    efficiencyPhotoObserver?.disconnect();
+    for (const {url} of efficiencyPhotos.values()) if (url) URL.revokeObjectURL(url);
+    efficiencyPhotos.clear();
+    efficiencyTiles.clear();
+  }
+
   function paintEfficiency(people) {
+    clearEfficiencyPhotos();
     efficiencyPeople = new Map(people.map(person=>[person.epf,person]));
     efficiencyPhotoObserver = new IntersectionObserver(entries=>{
       for (const {target,isIntersecting} of entries) {
@@ -616,13 +702,27 @@
       const group = make('section','');
       group.className = 'efficiency-group';
       const workers = people.filter(person=>person.roles.has(roleName));
+      if (idleMode) workers.sort((a,b)=>(b.idle??-1)-(a.idle??-1));
+      const bar = make('div','');
+      bar.className = 'efficiency-role-bar';
       const heading = make('h3',title);
       const count = make('span',workers.length);
       count.setAttribute('aria-label',workers.length+' employees');
       heading.append(count);
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.inputMode = 'numeric';
+      search.autocomplete = 'off';
+      search.placeholder = 'Search EPF';
+      search.setAttribute('aria-label','Search '+title+' by EPF');
+      search.disabled = !workers.length;
+      bar.append(heading,search);
       const grid = make('div','');
       grid.className = 'efficiency-tiles';
-      if (!workers.length) grid.append(make('p','No employees in this selection.'));
+      const empty = make('p',workers.length?'No matching EPF.':'No employees in this selection.');
+      empty.setAttribute('role','status');
+      empty.hidden = Boolean(workers.length);
+      grid.append(empty);
       for (const [index,person] of workers.entries()) {
         const card = make('button','');
         card.type = 'button';
@@ -632,7 +732,7 @@
 
         const avatar = make('span','');
         avatar.className = 'efficiency-avatar';
-        setHoursRing(avatar,person);
+        setHoursRing(avatar,person,9,56,idleMode);
         const placeholder = make('span','');
         placeholder.className = 'default-portrait';
         const image = document.createElement('img');
@@ -653,23 +753,165 @@
         day.className = 'efficiency-day';
         const ot = make('span','OT hrs');
         ot.className = 'efficiency-ot';
-        hours.append(day,make('span',duration(person.day)),ot,make('span',duration(person.ot)));
-        const total = make('strong','Total '+duration(person.worked));
+        hours.append(day,setCount(make('span',''),person.day,duration),ot,setCount(make('span',''),person.ot,duration));
+        const total = setCount(make('strong',''),person.worked,value=>'Total '+duration(value));
         total.className = 'efficiency-total';
-        const rank = make('span',index+1);
+        const rank = make('span',idleMode && person.idle===null?'—':index+1);
         rank.className = 'efficiency-rank';
-        rank.setAttribute('aria-label','Rank '+(index+1));
-        card.append(rank,avatar,name,epf,hours,total);
+        rank.setAttribute('aria-label',idleMode && person.idle===null?'Unranked':'Rank '+(index+1));
+        card.append(rank,avatar,name,epf);
+        if (idleMode) {
+          const value = setCount(make('strong',''),person.idle,amount=>'Idle '+duration(amount));
+          value.className = 'idle-value';
+          card.append(value);
+        } else {
+          card.append(hours,total);
+        }
         grid.append(card);
 
         if (!efficiencyTiles.has(person.epf)) efficiencyTiles.set(person.epf,[]);
         efficiencyTiles.get(person.epf).push({image,placeholder,name});
         efficiencyPhotoObserver.observe(card);
       }
-      group.append(heading,grid);
+      search.addEventListener('input',()=>{
+        const epf = search.value.trim().replace(/^0+(?=\d)/,'');
+        let matches = 0;
+        for (const card of grid.querySelectorAll('.efficiency-card')) {
+          card.hidden = !card.dataset.epf.includes(epf);
+          if (!card.hidden) matches++;
+        }
+        count.textContent = matches;
+        count.setAttribute('aria-label',matches+' employees');
+        empty.hidden = matches>0;
+      });
+      group.append(bar,grid);
       return group;
     }));
   }
+
+  let trendWeeks = [];
+  let costTrendStatus = '';
+  function paintLabourTrend(prefix) {
+    const isCost = prefix==='labourCostTrend';
+    const trendMetric = el(prefix+'Metric');
+    const format = isCost ? value=>currency.format(value) : duration;
+    const active = trendMetric.querySelector('[aria-pressed="true"]');
+    const metric = active.dataset.metric;
+    const label = active.textContent;
+    const read = role => isCost ? role.cost[metric].amount : role[metric];
+    el(prefix+'Legend').replaceChildren(...labourTrendRoles.map(([,name,color],index)=>{
+      const series = make('div','');
+      series.className = 'labour-trend-series';
+      series.style.setProperty('--series-color',color);
+      const groups = trendWeeks.map(week=>week.roles[index]);
+      const relevant = isCost && groups.some(group=>group.crew) ? groups.filter(group=>group.crew) : groups;
+      const amounts = relevant.map(read).filter(value=>value!==null);
+      const total = amounts.length ? amounts.reduce((sum,value)=>sum+value,0) : null;
+      series.append(make('span',name),setCount(make('strong',''),total,format));
+      return series;
+    }));
+    const chart = el(prefix+'Chart');
+    const detail = el(prefix+'Detail');
+    const values = trendWeeks.flatMap(week=>week.roles.map(read));
+    const partialCost = isCost && trendWeeks.some(week=>week.roles.some(group=>group.cost[metric].missing>0));
+    detail.textContent = isCost && costTrendStatus ? costTrendStatus
+      : partialCost ? 'Costs use available payroll records. Gaps indicate weeks with no calculable cost.'
+      : values.some(value=>value>0) ? 'Hover, tap or focus a point for weekly crew details.'
+      : isCost ? 'No labour cost for this selection.' : 'No hours for this selection.';
+    chart.replaceChildren();
+    if (!trendWeeks.length || (isCost && values.every(value=>value===null))) return;
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 720 224');
+    svg.setAttribute('role','group');
+    svg.setAttribute('aria-label',isCost?'Weekly labour cost by role in Sri Lankan rupees.':'Weekly hours by role.');
+    function draw(tag, attributes, content='') {
+      const node = document.createElementNS(svg.namespaceURI,tag);
+      for (const [key,value] of Object.entries(attributes)) node.setAttribute(key,value);
+      if (content) node.textContent = content;
+      svg.append(node);
+      return node;
+    }
+    const highest = Math.max(4,...values);
+    const magnitude = 10**Math.floor(Math.log10(highest/4));
+    const step = magnitude*Math.ceil(highest/(4*magnitude));
+    const x = index=>70+index*620/Math.max(1,trendWeeks.length-1);
+    const y = value=>180-154*value/(4*step);
+    draw('text',{x:16,y:15},isCost?'LKR':'Hours');
+    for (let tick=0;tick<=4;tick++) {
+      const level = tick*step;
+      draw('line',{x1:70,x2:690,y1:y(level),y2:y(level),stroke:'#d9e5ed'});
+      draw('text',{x:62,y:y(level)+4,'text-anchor':'end'},hourText.format(level));
+    }
+    for (const [index,week] of trendWeeks.entries()) {
+      draw('text',{x:x(index),y:203,'text-anchor':'middle'},week.label);
+    }
+    draw('text',{x:380,y:219,'text-anchor':'middle'},'Days of the month');
+
+    labourTrendRoles.forEach(([,,color],roleIndex)=>{
+      let command = 'M';
+      const path = trendWeeks.map((week,index)=>{
+        const value = read(week.roles[roleIndex]);
+        if (value===null) { command='M'; return ''; }
+        const coordinate = command+x(index)+' '+y(value);
+        command = 'L';
+        return coordinate;
+      }).join(' ');
+      draw('path',{d:path,fill:'none',stroke:color,'stroke-width':2.5,'stroke-linejoin':'round'});
+    });
+    trendWeeks.forEach((week,index)=>{
+      labourTrendRoles.forEach(([,name,color],roleIndex)=>{
+        const group = week.roles[roleIndex];
+        const value = read(group);
+        if (value===null) return;
+        const missing = isCost ? group.cost[metric].missing : 0;
+        const coverage = missing ? missing+' crew with incomplete payroll' : format(group.crew ? value/group.crew : 0)+' per person';
+        const valueLabel = label+' '+format(value);
+        const summary = name+' · Days '+week.label+' · '+valueLabel+
+          ' · Active crew '+group.crew+' · '+coverage;
+        const point = draw('circle',{cx:x(index),cy:y(value),r:4.5,fill:color,stroke:'#fff','stroke-width':1.4,
+          tabindex:0,role:'img','aria-label':summary});
+        for (const event of ['pointerenter','focus','click']) {
+          point.addEventListener(event,()=>{
+            svg.querySelector('[data-selected]')?.removeAttribute('data-selected');
+            point.setAttribute('data-selected','');
+            detail.replaceChildren(make('strong',name+' · Days '+week.label),
+              make('span',valueLabel),
+              make('span','Active crew '+group.crew),make('span',coverage));
+          });
+        }
+      });
+    });
+    chart.append(svg);
+  }
+  for (const prefix of ['labourCostTrend','labourTrend']) {
+    const controls = el(prefix+'Metric');
+    controls.addEventListener('click',event=>{
+      const button = event.target.closest('button[data-metric]');
+      if (!button || button.getAttribute('aria-pressed')==='true') return;
+      controls.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed','false');
+      button.setAttribute('aria-pressed','true');
+      paintLabourTrend(prefix);
+    });
+  }
+
+  function showIdleMode(enabled) {
+    idleMode = enabled;
+    el('toggleIdleHours').setAttribute('aria-pressed',String(enabled));
+    el('toggleIdleHours').textContent = enabled?'Worked Hours Overview':'Idle Hours Analysis';
+    el('efficiencyTitle').textContent = enabled?'Idle Hours Analysis':'Labour Efficiency';
+    el('idleSummary').hidden = !enabled;
+    el('efficiencyTrends').hidden = enabled;
+  }
+
+  el('toggleIdleHours').addEventListener('click',()=>{
+    showIdleMode(!idleMode);
+    const people = [...efficiencyPeople.values()];
+    if (idleMode) paintIdleChart(people);
+    paintEfficiency(people);
+    const version = efficiencyVersion;
+    animateCounts(el('efficiency'),200,()=>version===efficiencyVersion);
+  });
 
   let operationsScroll = 0;
   el('openEfficiency').addEventListener('click',async () => {
@@ -677,13 +919,20 @@
     const month = reportMonth;
     const selected = filteredRows;
     const full = operations;
-    el('efficiencyScope').textContent = [month,el('account').value||'All departments',shortCustomer(el('customerFilter').value)||'All customers',selected.length+' vehicle operations'].join(' · ');
+    showIdleMode(false);
     paintEfficiency(rankLabourEmployees(selected,full,null));
+    trendWeeks = summariseLabourWeeks(selected,month);
+    costTrendStatus = role && labourClient ? 'Loading monthly payroll…' : 'Sign in to view labour cost.';
+    paintLabourTrend('labourCostTrend');
+    paintLabourTrend('labourTrend');
     el('efficiencyStatus').textContent = role?'Loading monthly payroll…':'Monthly payroll required for idle hours and labour cost.';
     operationsScroll = window.scrollY;
     el('operationsHeader').hidden = true;
     el('operationsPage').hidden = true;
     el('efficiency').hidden = false;
+    const efficiencyIsOpen = ()=>version===efficiencyVersion;
+    animateCounts(el('efficiencyGroups'),200,efficiencyIsOpen);
+    animateCounts(el('labourTrendLegend'),200,efficiencyIsOpen);
     window.scrollTo(0,0);
     el('efficiencyTitle').focus({preventScroll:true});
     if (!role || !labourClient) return;
@@ -691,26 +940,39 @@
       const {data,error} = await labourClient.rpc('gtl_monthly_payroll',{payroll_month:month,epfs:[]});
       if (error) throw error;
       if (version!==efficiencyVersion) return;
-      for (const person of rankLabourEmployees(selected,full,data)) {
+      trendWeeks = summariseLabourWeeks(selected,month,data);
+      costTrendStatus = data?.records?.length ? '' : 'No payroll records for this month.';
+      paintLabourTrend('labourCostTrend');
+      animateCounts(el('labourCostTrendLegend'),200,()=>version===efficiencyVersion);
+      const people = rankLabourEmployees(selected,full,data);
+      for (const person of people) {
         efficiencyPeople.set(person.epf,person);
         for (const {name} of efficiencyTiles.get(person.epf) ?? []) {
           name.textContent = person.name || 'Employee';
           name.title = name.textContent;
         }
       }
+      if (idleMode) {
+        paintIdleChart(people);
+        paintEfficiency(people);
+        animateCounts(el('efficiency'),200,()=>version===efficiencyVersion && idleMode);
+      }
       el('efficiencyStatus').textContent = data?.records?.length?'':'No payroll records for this month. Idle hours and cost are unavailable.';
     } catch {
-      if (version===efficiencyVersion) el('efficiencyStatus').textContent = 'Payroll figures are unavailable for this account or month.';
+      if (version===efficiencyVersion) {
+        el('efficiencyStatus').textContent = 'Payroll figures are unavailable for this account or month.';
+        costTrendStatus = 'Payroll cost is unavailable.';
+        paintLabourTrend('labourCostTrend');
+      }
     }
   });
   el('backToOperations').addEventListener('click',()=>{
     efficiencyVersion++;
-    efficiencyPhotoObserver?.disconnect();
-    for (const {url} of efficiencyPhotos.values()) if (url) URL.revokeObjectURL(url);
-    efficiencyPhotos.clear();
-    efficiencyTiles.clear();
+    clearEfficiencyPhotos();
     efficiencyPeople.clear();
     el('efficiencyGroups').replaceChildren();
+    trendWeeks = [];
+    el('labourTrendChart').replaceChildren();
     el('efficiency').hidden = true;
     el('operationsHeader').hidden = false;
     el('operationsPage').hidden = false;

@@ -69,19 +69,55 @@ dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 1
 .efficiency{display:block;min-height:100vh;background:#f0f5f8;padding:clamp(12px,2vw,24px)}
 .efficiency .section-head{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #cedce8}
 .efficiency .section-head h1{margin:0;color:#15304c;font-size:1.4rem}
-#efficiencyScope,#efficiencyStatus{margin:6px 0 12px}
+#efficiencyStatus{margin:6px 0 12px}
 #efficiencyStatus:empty{display:none}
+.efficiency-nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#toggleIdleHours[aria-pressed="true"]{background:#563f87;color:white;border-color:#563f87}
+.idle-summary{margin-bottom:14px}
+.idle-summary .muted{margin:3px 0 10px}
+.idle-chart{display:grid;gap:8px}
+.idle-chart-row{display:grid;grid-template-columns:minmax(83px,115px) minmax(0,1fr) minmax(65px,max-content);align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.idle-meter{display:block;width:100%;height:7px;border-radius:8px;background:#ece7f5;overflow:hidden}
+.idle-meter>span{display:block;height:100%;border-radius:inherit;background:#7751ad}
+.idle-chart-row .idle-meter{height:12px}
+.idle-value{color:#563f87;font-weight:750;font-variant-numeric:tabular-nums}
+.efficiency-card .idle-value{font-size:.72rem}
+.labour-trends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:900px){.labour-trends{grid-template-columns:minmax(0,1fr)}}
+.labour-trend{min-width:0;margin:0;padding:16px clamp(12px,2vw,24px);background:#fff;border:1px solid #cedce8;border-radius:12px}
+.labour-trend .section-head{margin:0 0 12px;padding:0;border:0}
+.labour-trend h2{margin:0;color:#15304c;font-size:1.18rem}
+.trend-metrics{display:inline-flex;gap:3px;padding:3px;border:1px solid #d9e5ed;border-radius:8px;background:#f0f5f9}
+.trend-metrics button{min-width:49px;margin:0;padding:5px 10px;border:0;border-radius:5px;background:transparent;color:#344e65;font-weight:700;box-shadow:none}
+.trend-metrics button[aria-pressed="true"]{background:#15304c;color:#fff}
+.trend-metrics button:focus-visible{outline:2px solid #317aa6;outline-offset:1px}
+.labour-trend-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.labour-trend-series{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 9px;padding:7px 10px;border:1px solid #e2ebf2;border-radius:7px;background:#f7fafc;color:#344e65;font-size:.76rem}
+.labour-trend-series span::before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--series-color)}
+.labour-trend-series strong{color:#15304c;font-size:.9rem;font-variant-numeric:tabular-nums}
+.labour-trend-chart{overflow-x:auto}
+.labour-trend svg{display:block;width:100%;min-width:390px;max-height:275px}
+.labour-trend svg text{fill:#486076;font-size:12px;font-variant-numeric:tabular-nums}
+.labour-trend svg circle{cursor:pointer;outline:none}
+.labour-trend svg circle:is(:hover,:focus-visible,[data-selected]){stroke:#142844;stroke-width:2.5}
+.labour-trend-detail{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;min-height:34px;margin:6px 0 0;padding:6px 9px;border-radius:6px;background:#f0f5f9;color:#344e65;font-size:.76rem}
+.labour-trend-detail strong{color:#15304c}
+@media(max-width:460px){.labour-trend-series{padding:5px;display:grid;align-content:start}}
 .efficiency-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .efficiency-group{min-width:0;border:1px solid #cedce8;border-radius:12px;background:#fff;overflow:hidden}
-.efficiency-group h3{margin:0;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;background:#15304c;color:white;font-size:.93rem}
+.efficiency-role-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;padding:7px 10px;background:#15304c;color:#fff}
+.efficiency-group h3{margin:0;display:flex;align-items:center;gap:6px;font-size:.93rem;color:inherit}
 .efficiency-group h3 span{padding:2px 8px;border-radius:20px;background:#34546e;font-size:.75rem}
+.efficiency-role-bar input[type="search"]{width:clamp(82px,10vw,124px);min-width:0;min-height:27px;margin:0;padding:3px 7px;border:1px solid #60939f;border-radius:5px;background:#204560;color:#fff;font-size:.75rem;color-scheme:dark}
+.efficiency-role-bar input::placeholder{color:#d9eaf2}
+.efficiency-role-bar input[type="search"]:focus{outline:none;box-shadow:none}
 .efficiency-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(107px,1fr));align-content:start;gap:8px;padding:8px}
 .efficiency-tiles p{grid-column:1/-1;margin:6px;color:#52677b;font-size:.8rem}
 button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:center;align-content:start;gap:4px;padding:11px 6px 7px;border:1px solid #d6e2eb;border-radius:9px;background:#fff;color:#142844;text-align:center;line-height:1.18}
 .efficiency-card:hover,.efficiency-card:focus-visible{background:#f4f8fb;border-color:#7895ab}
 .efficiency-rank{position:absolute;inset:6px auto auto 6px;min-width:19px;padding:2px 4px;border-radius:4px;background:#eaf0f6;color:#36516a;font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums}
 @property --ring-reveal{syntax:"<percentage>";inherits:false;initial-value:100%}
-.efficiency,.employee{--day-color:#087B83;--ot-color:#D19B50}
+.efficiency,.employee{--day-color:#087B83;--ot-color:#D19B50;--idle-color:#7751ad}
 .efficiency-avatar,.portrait-ring{
   --ring-track:#ccdce7;
   position:relative;isolation:isolate;
@@ -97,6 +133,9 @@ button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:
 .efficiency-avatar > .ring-percent,.portrait-ring > .ring-percent{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .ring-percent .day-arc{stroke:var(--day-color)}
 .ring-percent .ot-arc{stroke:var(--ot-color)}
+.ring-percent .idle-arc{stroke:var(--idle-color)}
+.idle-ring-legend{display:flex;gap:12px;margin:8px 0 0;font-size:.75rem}
+.idle-ring-legend .idle-value::before{content:"";display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:var(--idle-color)}
 .ring-percent text{fill:#fff;stroke:#000;stroke-width:2;stroke-linejoin:round;paint-order:stroke fill;font-weight:800;font-variant-numeric:tabular-nums}
 .efficiency-name{width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.73rem}
 .efficiency-epf{font-size:.66rem;color:#52677b}
@@ -116,7 +155,18 @@ button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:
   .efficiency:not([hidden]) .efficiency-group:nth-child(2){animation-delay:35ms}
   .efficiency:not([hidden]) .efficiency-group:nth-child(3){animation-delay:70ms}
   .employee[open] .ring-percent{mask-image:conic-gradient(#000 0 var(--ring-reveal),transparent 0);animation:fill-hours .55s ease-out both}
-  @keyframes efficiency-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  .efficiency:not([hidden]) .efficiency-avatar:has(>.ring-percent)::after{
+    content:"";position:absolute;inset:0;z-index:2;border-radius:50%;pointer-events:none;
+    background:conic-gradient(transparent 0 300deg,#ffffff50 345deg,transparent 360deg);
+    mask-image:radial-gradient(circle closest-side,transparent calc(100% - var(--rim-width)),#000 calc(100% - var(--rim-width) + 1px));
+    opacity:0;animation:crew-ring-light 1.1s linear .25s;
+  }
+  @keyframes crew-ring-light{
+    from{transform:rotate(0);opacity:0}
+    15%,85%{opacity:.65}
+    to{transform:rotate(1turn);opacity:0}
+  }
+  @keyframes efficiency-enter{from{transform:translateY(5px)}to{transform:none}}
   @keyframes fill-hours{from{--ring-reveal:0%}to{--ring-reveal:100%}}
 }
 .profile-hours{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 14px;font-size:.85rem;font-weight:700}
@@ -249,16 +299,52 @@ main select option:checked{background:#dceaff;color:#142844}
 <main id="efficiency" class="efficiency" aria-labelledby="efficiencyTitle" hidden>
   <div class="section-head">
     <h1 id="efficiencyTitle" tabindex="-1">Labour Efficiency</h1>
-    <button id="backToOperations" type="button">← Back to Labour Report</button>
+    <div class="efficiency-nav">
+      <button id="toggleIdleHours" type="button" aria-pressed="false">Idle Hours Analysis</button>
+      <button id="backToOperations" type="button">← Back to Labour Report</button>
+    </div>
   </div>
-  <p id="efficiencyScope" class="muted"></p>
   <p id="efficiencyStatus" class="muted" role="status"></p>
+  <section id="idleSummary" class="labour-trend idle-summary" aria-labelledby="idleTitle" hidden>
+    <h2 id="idleTitle">Monthly Idle Hours by Role</h2>
+    <p class="muted">Idle hours are monthly payroll hours minus recorded Day hours. They may include work outside this report.</p>
+    <div id="idleChart" class="idle-chart"></div>
+    <div class="idle-ring-legend" aria-label="Photo ring colors"><span class="efficiency-day">Day</span><span class="efficiency-ot">OT</span><span class="idle-value">Idle</span></div>
+  </section>
+  <div id="efficiencyTrends" class="labour-trends">
+  <section class="labour-trend" aria-labelledby="labourCostTrendTitle">
+    <div class="section-head">
+      <h2 id="labourCostTrendTitle">Weekly Labour Cost by Role</h2>
+      <div id="labourCostTrendMetric" class="trend-metrics" role="group" aria-label="Cost to show">
+        <button type="button" data-metric="total" aria-pressed="true">Total</button>
+        <button type="button" data-metric="day" aria-pressed="false">Day</button>
+        <button type="button" data-metric="ot" aria-pressed="false">OT</button>
+      </div>
+    </div>
+    <div id="labourCostTrendLegend" class="labour-trend-legend"></div>
+    <div id="labourCostTrendChart" class="labour-trend-chart"></div>
+    <p id="labourCostTrendDetail" class="labour-trend-detail" aria-live="polite"></p>
+  </section>
+  <section class="labour-trend" aria-labelledby="labourTrendTitle">
+    <div class="section-head">
+      <h2 id="labourTrendTitle">Weekly Worked Hours by Role</h2>
+      <div id="labourTrendMetric" class="trend-metrics" role="group" aria-label="Hours to show">
+        <button type="button" data-metric="total" aria-pressed="true">Total</button>
+        <button type="button" data-metric="day" aria-pressed="false">Day</button>
+        <button type="button" data-metric="ot" aria-pressed="false">OT</button>
+      </div>
+    </div>
+    <div id="labourTrendLegend" class="labour-trend-legend"></div>
+    <div id="labourTrendChart" class="labour-trend-chart"></div>
+    <p id="labourTrendDetail" class="labour-trend-detail" aria-live="polite"></p>
+  </section>
+  </div>
   <div id="efficiencyGroups" class="efficiency-groups"></div>
 </main>
 <dialog id="employee" class="employee" aria-labelledby="employeeTitle">
   <div class="section-head"><h2 id="employeeTitle">Employee profile</h2><form method="dialog"><button>Close</button></form></div>
   <div class="portrait-ring"><img id="employeePhoto" alt="Employee photo" hidden><span id="employeePlaceholder" class="default-portrait" aria-hidden="true"></span></div>
-  <div class="profile-hours"><span id="profileDay" class="efficiency-day"></span><span id="profileOt" class="efficiency-ot"></span></div>
+  <div id="profileHours" class="profile-hours"><span id="profileDay" class="efficiency-day"></span><span id="profileOt" class="efficiency-ot"></span></div>
   <h3 id="employeeName"></h3><p id="employeeEpf"></p>
   <dl id="employeeNumbers"></dl>
   <form id="photoForm" hidden><label>Employee photo<input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">Save photo</button><p id="photoStatus" role="status"></p></form>
@@ -268,7 +354,7 @@ main select option:checked{background:#dceaff;color:#142844}
 <script src="./excel-workbook.js"></script>
 <script src="./labour-import.js"></script>
 <script src="./labour-shared.js?v=rate-scopes"></script>
-<script src="./labour-efficiency.js?v=employee-cost-fields"></script>
-<script src="./labour-register.js?v=efficiency-full-page"></script>
+<script src="./labour-efficiency.js?v=monthly-idle-activity"></script>
+<script src="./labour-register.js?v=efficiency-idle-totals"></script>
 </body>
 </html>
