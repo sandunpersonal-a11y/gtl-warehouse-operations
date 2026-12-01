@@ -15,36 +15,38 @@
   const money = new Intl.NumberFormat('en-LK',{style:'currency',currency:'LKR',minimumFractionDigits:2,maximumFractionDigits:2});
   const total = selected => selected.reduce((cents,item)=>cents+Math.round(item.amount*100),0)/100;
   const format = value => money.format(value);
-  const jobTotal = total(costs);
+  let displayCosts = costs;
+  let jobTotal = total(displayCosts);
+  const amountText = amount=>amount===null?'—':format(amount);
   const percent = new Intl.NumberFormat('en-LK',{style:'percent',maximumFractionDigits:1});
-  const share = amount => jobTotal ? percent.format(amount/jobTotal) : '—';
+  const share = amount => jobTotal && amount!==null ? percent.format(amount/jobTotal) : '—';
   const categoryColors = {
     labour:'#286a9f',manpower:'#207f73',area:'#586494',equipment:'#825ea1',
     transport:'#378590',consumables:'#a97536',vas:'#718194','third-party':'#a05d70'
   };
 
-  const categoryUrl = item => item.href || './circuit-category.html?cost='+item.id;
+  const categoryUrl = item => item.href || item.action?.[1] || './circuit-category.html?cost='+item.id;
 
-  const jobCostTabs = {area:'storage',equipment:'equipment',consumables:'consumables',vas:'vas','third-party':'thirdParty'};
+  const jobCostTabs = {manpower:'manpower',area:'storage',equipment:'equipment',consumables:'consumables',vas:'vas','third-party':'thirdParty'};
 
   function node(item) {
     const tab = jobCostTabs[item.id];
     const tag = tab ? 'button' : 'a';
     const action = tab ? `type="button" data-circuit-cost-tab="${tab}" aria-haspopup="dialog"` : `href="${categoryUrl(item)}"`;
     return `<${tag} class="circuit-node circuit-node-${item.id}" style="--tile-accent:${categoryColors[item.id]}" ${action}>
-      <span class="circuit-node-copy"><span>${item.label}</span><strong>${format(item.amount)}</strong></span>
+      <span class="circuit-node-copy"><span>${item.label}</span><strong>${amountText(item.amount)}</strong></span>
       <span class="circuit-arrow" aria-hidden="true">›</span></${tag}>`;
   }
 
   function analytics() {
-    const ranked = [...costs].sort((a,b)=>b.amount-a.amount);
+    const ranked = [...displayCosts].sort((a,b)=>(b.amount??-1)-(a.amount??-1));
     const highest = ranked[0].amount;
     return `<aside class="circuit-analysis" aria-label="Cost analysis">
       <section class="analysis-panel" aria-labelledby="costMixTitle">
         <h3 id="costMixTitle">Share of Total Job Cost</h3>
         <div class="analysis-donut">
           <canvas class="analysis-pie" width="360" height="360" aria-hidden="true"></canvas>
-          <div class="analysis-center" aria-live="polite"><strong>${share(jobTotal)}</strong><span>Total Job Cost</span></div>
+          <div class="analysis-center" aria-live="polite"><strong>${share(jobTotal)}</strong><span>Recorded Job Cost</span></div>
         </div>
         <ul class="analysis-legend">${ranked.map(item=>`<li><button type="button" class="analysis-legend-button"
           style="--chart-accent:${categoryColors[item.id]}" data-analysis-cost="${item.id}" aria-pressed="false">
@@ -53,22 +55,23 @@
       <section class="analysis-panel" aria-labelledby="costRankingTitle">
         <h3 id="costRankingTitle">Cost by Category</h3>
         <ul class="analysis-ranking">${ranked.map(item=>`<li style="--chart-accent:${categoryColors[item.id]};--bar-width:${highest?item.amount/highest*100:0}%">
-          <span>${item.label}</span><strong>${format(item.amount)}</strong><div class="analysis-bar" aria-hidden="true"></div></li>`).join('')}</ul>
+          <span>${item.label}</span><strong>${amountText(item.amount)}</strong><div class="analysis-bar" aria-hidden="true"></div></li>`).join('')}</ul>
       </section>
     </aside>`;
   }
 
   function drawCostDonut(canvas, selectedId) {
     const ctx = canvas.getContext('2d');
-    if (!ctx || !jobTotal) return;
+    if (!ctx) return;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if (!jobTotal) return;
     const center = canvas.width/2;
     const radius = center-5;
     const innerRadius = radius*.53;
-    ctx.clearRect(0,0,canvas.width,canvas.height);
     const turn = Math.PI*2;
     const firstAngle = -Math.PI/2;
     const totalCents = Math.round(jobTotal*100);
-    const slices = costs.filter(item=>item.amount>0).sort((a,b)=>b.amount-a.amount);
+    const slices = displayCosts.filter(item=>item.amount>0).sort((a,b)=>b.amount-a.amount);
     let cents = 0;
     for (const item of slices) {
       const start = firstAngle + cents/totalCents*turn;
@@ -197,48 +200,187 @@
     resize();
   }
 
+  function costPeriodForm(){
+    return `<form class="review-period" aria-label="Cost period">
+        <label>Month<input name="month" type="month" min="1900-01" max="2099-12" placeholder="YYYY-MM"></label>
+        <label>Week<select name="week"><option value="">All Week</option></select></label>
+        <fieldset><legend>Date Range</legend>
+          <div class="review-date-fields">
+            <input name="start" aria-label="Start date" type="date" min="1900-01-01" max="2099-12-31" required>
+            <span aria-hidden="true">–</span>
+            <input name="end" aria-label="End date" type="date" min="1900-01-01" max="2099-12-31" required>
+          </div>
+        </fieldset>
+        <p id="reviewPeriodStatus" role="status"></p>
+      </form>`;
+  }
+
+  function bindCostPeriod(mount,onChange){
+    const form = mount.querySelector('form');
+    const {month,week,start,end} = Object.fromEntries(['month','week','start','end'].map(name=>[name,form.elements.namedItem(name)]));
+    const status = mount.querySelector('#reviewPeriodStatus');
+    let applied;
+    let monthWeeks = new Map();
+    function applyRange(){
+      if(!start.value || !end.value || !start.checkValidity() || !end.checkValidity()) return;
+      if(start.value>end.value){
+        status.textContent = 'The end date must be on or after the start date.';
+        return;
+      }
+      applied = [start.value,end.value];
+      status.textContent = '';
+      onChange(...applied);
+    }
+    function updatePeriod(bounds){
+      start.value=bounds.date;
+      end.value=bounds.periodEnd;
+      applyRange();
+    }
+    function updateWeeks(){
+      week.replaceChildren(new Option('All Week',''));
+      week.disabled = !month.value;
+      monthWeeks = new Map();
+      if(week.disabled) return;
+      const bounds=monthBounds(month.value);
+      for(let cursor=monday(bounds.date);cursor<=bounds.periodEnd;cursor=addDays(cursor,7)){
+        const first = cursor<bounds.date ? bounds.date : cursor;
+        const sunday = addDays(cursor,6);
+        const last = sunday>bounds.periodEnd ? bounds.periodEnd : sunday;
+        monthWeeks.set(cursor,{date:first,periodEnd:last});
+        week.add(new Option('Week '+weekNumber(cursor)+' · '+first.slice(-2)+'–'+last.slice(-2),cursor));
+      }
+    }
+    function applyMonth(){
+      if(!/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(month.value) || !month.checkValidity()){
+        if(month.value) status.textContent = 'Enter the month as YYYY-MM.';
+        return;
+      }
+      updateWeeks();
+      updatePeriod(monthBounds(month.value));
+    }
+    function applyCustomRange(){
+      applyRange();
+      if(applied?.[0]!==start.value || applied?.[1]!==end.value) return;
+      const bounds = monthBounds(start.value.slice(0,7));
+      month.value = bounds.date===start.value && bounds.periodEnd===end.value?start.value.slice(0,7):'';
+      updateWeeks();
+    }
+    month.addEventListener('change',applyMonth);
+    week.addEventListener('change',()=>updatePeriod(monthWeeks.get(week.value)??monthBounds(month.value)));
+    start.addEventListener('change',applyCustomRange);
+    end.addEventListener('change',applyCustomRange);
+    form.addEventListener('submit',event=>{event.preventDefault();applyCustomRange();});
+    document.addEventListener('dashboard-cost-review-update',()=>{if(applied) onChange(...applied);});
+    month.value = document.getElementById('monthFilter').value;
+    applyMonth();
+  }
+
+  function renderCostReview(mount) {
+    mount.classList.add('cost-review');
+    mount.innerHTML = `<div class="review-heading">
+      <div><h2 id="costCircuitTitle">Job Cost Review</h2><p id="reviewContext"></p></div>
+    </div>
+    <div class="review-period-layout">
+      ${costPeriodForm()}
+      <div class="review-results" aria-live="polite"></div>
+    </div>`;
+    mount.hidden = false;
+    const results = mount.querySelector('.review-results');
+    function refresh(start,end){
+      const applied = [start,end];
+      const {context,lines,labourNote} = dashboardCostReview(...applied);
+      mount.querySelector('#reviewContext').textContent = [context,applied.join(' – ')].filter(Boolean).join(' · ');
+      const dated = costs.map(item=>{
+        const entries = lines[item.id]??[];
+        return {...item,lines:entries,amount:entries.length?total(entries.map(([,amount])=>({amount}))):null};
+      });
+      const available = dated.filter(item=>item.amount!==null);
+      const sum = total(available);
+      const workforce = available.find(item=>item.id==='labour');
+      const ranked = dated.sort((a,b)=>(b.amount??-1)-(a.amount??-1));
+      const largest = ranked[0];
+      const amountText = amount=>amount===null?'—':format(amount);
+      const part = amount => amount===null||!sum?'—':percent.format(amount/sum);
+      const appliedLabel = available.length?'Published labour, dated charges and full-month area where available.':'No recorded costs found for this period.';
+      results.innerHTML = `<div class="review-kpis">
+        <section><h3>Recorded Job Cost</h3><strong>${available.length?format(sum):'—'}</strong><p>${available.length} of ${costs.length} categories available</p></section>
+        <section><h3>Labour Cost</h3><strong>${amountText(workforce?.amount??null)}</strong><p>${part(workforce?.amount??null)} of recorded cost</p></section>
+        <section><h3>${largest.amount===null?'Largest Category':largest.label}</h3><strong>${amountText(largest.amount)}</strong><p>${part(largest.amount)} of recorded cost</p></section>
+      </div>
+      <section class="review-breakdown" aria-labelledby="reviewBreakdownTitle">
+        <h3 id="reviewBreakdownTitle">Cost Breakdown</h3>
+        <div class="review-columns" aria-hidden="true"><span>Category</span><span>Amount (LKR)</span><span>Share</span></div>
+        ${ranked.map(item=>`<details class="review-row">
+          <summary><span class="review-category"><i style="--accent:${categoryColors[item.id]}" aria-hidden="true"></i>${item.label}</span>
+            <strong>${amountText(item.amount)}</strong>
+            <span class="review-share"><span>${part(item.amount)}</span><span class="review-meter" aria-hidden="true"><i style="width:${sum&&item.amount!==null?100*item.amount/sum:0}%;--accent:${categoryColors[item.id]}"></i></span></span></summary>
+          ${item.lines.length?`<dl>${item.lines.map(([label,amount])=>`<div><dt>${label}</dt><dd>${format(amount)}</dd></div>`).join('')}</dl>`:'<p class="review-unavailable">No period cost data available.</p>'}
+        </details>`).join('')}
+      </section><p class="review-data-note">${appliedLabel} ${labourNote}</p>`;
+    }
+    bindCostPeriod(mount,refresh);
+  }
+
   const mount = document.getElementById('costCircuit');
   if (mount) {
-    const brand = document.createElement('div');
-    brand.className = 'circuit-brand';
-    brand.innerHTML = '<strong>GTL</strong><span>Job Costing</span>';
-    const header = document.querySelector('.dashboard-header');
-    header.prepend(brand);
-    const dashboardLink = document.createElement('a');
-    dashboardLink.className = 'circuit-home-link';
-    dashboardLink.href = './index.html';
-    dashboardLink.textContent = 'Back to Dashboard';
-    header.append(dashboardLink);
-    const workforce = costs.slice(0,2);
+    if (new URLSearchParams(location.search).get('layout')==='review') {
+      renderCostReview(mount);
+      return;
+    }
+    displayCosts = costs.map(item=>({...item,amount:null}));
+    jobTotal = 0;
+    const workforce = displayCosts.slice(0,2);
     const order = ['area','equipment','transport','consumables','vas','third-party'];
-    mount.innerHTML = `<div class="circuit-section-head"><h2 id="costCircuitTitle">Job Cost Breakdown</h2><span class="circuit-preview-label">Sample data</span></div>
-      <p class="circuit-status" role="status"></p>
+    mount.innerHTML = `${costPeriodForm()}
+      <div class="circuit-section-head"><h2 id="costCircuitTitle">Job Cost Breakdown</h2><span class="circuit-period-context"></span></div>
+      <p class="circuit-status" role="status"></p><p class="circuit-labour-note" role="status"></p>
       <div class="circuit-stage"><div class="circuit-layout">
         <canvas class="circuit-wiring" aria-hidden="true"></canvas>
         <div class="circuit-sources">
           ${node(workforce[0])}
           <span class="circuit-plus" aria-label="plus">+</span>
           ${node(workforce[1])}
-          ${order.map(id=>node(costs.find(item=>item.id===id))).join('')}
+          ${order.map(id=>node(displayCosts.find(item=>item.id===id))).join('')}
         </div>
-        <div class="circuit-total"><span>Total Job Cost</span><strong>${format(jobTotal)}</strong></div>
-      </div>${analytics()}</div>`;
+        <div class="circuit-total"><span>Recorded Job Cost</span><strong>—</strong></div>
+      </div><div class="circuit-period-analysis">${analytics()}</div></div>`;
     mount.hidden = false;
-    const donut = mount.querySelector('.analysis-pie');
-    const legend = mount.querySelector('.analysis-legend');
-    const center = mount.querySelector('.analysis-center');
-    drawCostDonut(donut);
-    legend.addEventListener('click',event=>{
-      const button = event.target.closest('[data-analysis-cost]');
-      if (!button) return;
-      const item = button.getAttribute('aria-pressed')==='true' ? null : costs.find(cost=>cost.id===button.dataset.analysisCost);
-      for (const option of legend.querySelectorAll('button')) option.setAttribute('aria-pressed',String(item?.id===option.dataset.analysisCost));
-      center.querySelector('strong').textContent = share(item?.amount??jobTotal);
-      center.querySelector('span').textContent = item?.label??'Total Job Cost';
-      drawCostDonut(donut,item?.id);
+    const analysis = mount.querySelector('.circuit-period-analysis');
+    const totalLabel = mount.querySelector('.circuit-total span');
+    const totalAmount = mount.querySelector('.circuit-total strong');
+    const contextLabel = mount.querySelector('.circuit-period-context');
+    const currentLink = document.querySelector('.circuit-view-link');
+    currentLink?.setAttribute('aria-current','page');
+    bindCostPeriod(mount,(start,end)=>{
+      const {context,lines,labourNote} = dashboardCostReview(start,end);
+      mount.querySelector('.circuit-labour-note').textContent = labourNote;
+      displayCosts = costs.map(item=>{
+        const entries = lines[item.id];
+        return {...item,amount:entries?.length ? total(entries.map(([,amount])=>({amount}))):null};
+      });
+      const available = displayCosts.some(item=>item.amount!==null);
+      jobTotal = total(displayCosts);
+      contextLabel.textContent = [context,start+' – '+end].filter(Boolean).join(' · ');
+      totalLabel.textContent = 'Recorded Job Cost';
+      totalAmount.textContent = available?format(jobTotal):'—';
+      for (const item of displayCosts) {
+        mount.querySelector('.circuit-node-'+item.id+' strong').textContent = amountText(item.amount);
+      }
+      analysis.innerHTML = analytics();
+      drawCostDonut(analysis.querySelector('.analysis-pie'));
     });
     drawCircuit(mount.querySelector('.circuit-layout'));
     mount.addEventListener('click',event=>{
+      const selection = event.target.closest('[data-analysis-cost]');
+      if (selection) {
+        const item = selection.getAttribute('aria-pressed')==='true' ? null : displayCosts.find(cost=>cost.id===selection.dataset.analysisCost);
+        for (const option of analysis.querySelectorAll('[data-analysis-cost]')) option.setAttribute('aria-pressed',String(item?.id===option.dataset.analysisCost));
+        const center = analysis.querySelector('.analysis-center');
+        center.querySelector('strong').textContent = share(item?item.amount:jobTotal);
+        center.querySelector('span').textContent = item?.label??'Recorded Job Cost';
+        drawCostDonut(analysis.querySelector('.analysis-pie'),item?.id);
+        return;
+      }
       const button = event.target.closest('[data-circuit-cost-tab]');
       if (button) {
         if (button.disabled || document.getElementById('costSettings').open) return;

@@ -2,15 +2,25 @@ html[data-cost-circuit]{background:#d8e9e5}
 html[data-cost-circuit] body{min-height:100vh;color:#142844;background:#d8e9e5}
 html[data-cost-circuit] .dashboard-header + main > :not(#costCircuit){display:none}
 html[data-cost-circuit] .dashboard-credit{color:#52677b}
-html[data-cost-circuit] .dashboard-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:15px clamp(14px,3vw,48px);background:#142844;border-bottom:2px solid #24b4a4}
-html[data-cost-circuit] .dashboard-header :is(.dashboard-title,.filters,.costing-report-links,#payrollSession,#payrollSignIn,#payrollSignOut){display:none}
-html[data-cost-circuit] .dashboard-header .job-header-actions{margin:0;padding:0}
-html[data-cost-circuit] .header-scope{display:flex;gap:10px;flex-wrap:wrap}
-html[data-cost-circuit] .header-scope label{display:flex;align-items:center;gap:5px;margin:0;padding:3px 9px;border:1px solid #58758e;border-radius:7px;background:#183a56;color:#f4f8ff}
-html[data-cost-circuit] .header-scope label>span{font-size:.84rem}
-html[data-cost-circuit] .header-scope select{background:#183a56;color:#f4f8ff;border:0;min-height:28px;width:auto}
-.circuit-brand{display:flex;align-items:center;gap:12px;color:#f4f8ff;font-size:clamp(1.18rem,2.6vw,2.2rem);white-space:nowrap}
-.circuit-brand strong{border-inline-end:1px solid #8ca8bc;padding-inline-end:12px}
+html[data-cost-circuit] .dashboard-header{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:9px 16px;padding-block:20px 26px;
+}
+html[data-cost-circuit] .dashboard-header :is(.filters,.header-scope){display:none}
+html[data-cost-circuit] .dashboard-header .dashboard-title{grid-area:1/1;justify-self:start}
+html[data-cost-circuit] .dashboard-header .job-header-actions{grid-area:1/2;justify-self:end;align-items:center;justify-content:flex-end}
+html[data-cost-circuit] .dashboard-header .costing-report-links{align-items:center}
+html[data-cost-circuit] .job-header-actions :is(#openCosts,.labour-report-link,.circuit-view-link,#payrollSignIn,#payrollSignOut){
+  height:auto;min-height:34px;padding:5px 11px;font-size:.77rem;
+}
+html[data-cost-circuit] .job-header-actions .labour-report-link{padding-inline:clamp(15px,2vw,30px)}
+@media(max-width:720px){
+  html[data-cost-circuit] .job-header-actions :is(#openCosts,.labour-report-link,.circuit-view-link,#payrollSignIn,#payrollSignOut){min-height:40px}
+}
+@media(max-width:850px){
+  html[data-cost-circuit] .dashboard-header{grid-template-columns:minmax(0,1fr)}
+  html[data-cost-circuit] .dashboard-header .job-header-actions{grid-area:2/1}
+}
 #costCircuit,.circuit-category-page{--circuit-ink:#142844;--circuit-teal:#21e2ef}
 #costCircuit{width:100%;margin:0 0 12px;padding:clamp(8px,1.2vw,16px);color:#142844;border:1px solid #bdcedd;border-radius:14px;background:#e7f2ee;box-shadow:0 10px 24px #1f385413}
 #costCircuit:not([hidden]){display:flex;flex-direction:column}
@@ -54,7 +64,6 @@ html[data-cost-circuit] .header-scope select{background:#183a56;color:#f4f8ff;bo
 .circuit-node-copy{display:grid;gap:0;min-width:0;line-height:1.15}
 .circuit-node-copy>span{font-weight:750;font-size:clamp(.8rem,1.1vw,1rem);overflow-wrap:anywhere}
 .circuit-node-copy strong{color:#162f49;font-size:clamp(.72rem,1vw,.95rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.circuit-home-link{color:#f4f8ff;font-size:.82rem;white-space:nowrap}
 .circuit-arrow{color:var(--tile-accent);font-size:1.45em;line-height:.9}
 .circuit-total{grid-column:3;justify-self:start;width:86%;display:grid;align-content:center;gap:0;min-block-size:42px;min-width:0;text-align:center;padding:3px 9px;line-height:1.15;border:1px solid #234762;border-inline-start:3px solid #24b4a4;border-radius:9px;background:linear-gradient(145deg,#203c5b,#142844);color:#fff;box-shadow:0 3px 8px #1428442e}
 .circuit-total span{font-weight:750;font-size:clamp(.8rem,1.1vw,1rem)}
@@ -93,3 +102,126 @@ html[data-cost-circuit] .header-scope select{background:#183a56;color:#f4f8ff;bo
 }
 @keyframes circuit-page-out{to{transform:translateY(-100vh);opacity:.25}}
 @keyframes circuit-page-in{from{transform:translateY(70vh);opacity:0}to{transform:translateY(0);opacity:1}}
+
+#costCircuit.cost-review{background:#f1f5f9;padding:clamp(12px,2vw,26px);gap:14px}
+.review-heading,.review-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.review-heading h2{margin:0;color:#142844;font-size:clamp(1.4rem,2.4vw,2rem)}
+.review-heading p{margin:3px 0 0;color:#52677b}
+.review-nav a{color:#205676;font-weight:700;font-size:.8rem;text-underline-offset:3px}
+.review-kpis{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px}
+.review-kpis section{padding:14px;border:1px solid #cbd9e6;border-radius:9px;background:#fff;min-width:0}
+.review-kpis section:first-child{background:#142844;border-color:#142844;color:#fff}
+.review-kpis h3,.review-kpis p{margin:0;font-size:.8rem}
+.review-kpis strong{display:block;margin:5px 0;font-size:clamp(1rem,2vw,1.6rem);font-variant-numeric:tabular-nums}
+.review-kpis p{color:#52677b}
+.review-kpis section:first-child p{color:#d1e2f0}
+.review-breakdown{background:#fff;border:1px solid #cbd9e6;border-radius:9px;overflow:hidden}
+.review-breakdown h3{margin:0;padding:12px 14px;font-size:1rem}
+.review-columns,.review-row summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,max-content) minmax(68px,22%);align-items:center;gap:10px;padding:9px 14px;font-variant-numeric:tabular-nums}
+.review-columns{background:#e8eff6;color:#344e65;font-size:.75rem;font-weight:700}
+.review-columns :nth-child(n+2),.review-row summary strong,.review-share{text-align:right}
+.review-row{border-top:1px solid #e1e9f1}
+.review-row summary{list-style:none;cursor:pointer;font-size:.82rem}
+.review-row summary::-webkit-details-marker{display:none}
+.review-row summary:hover,.review-row[open] summary{background:#f4f8fb}
+.review-category{display:flex;align-items:center;gap:6px;font-weight:700}
+.review-category::before{content:'›';color:#52677b}
+.review-row[open] .review-category::before{transform:rotate(90deg)}
+.review-category i{width:7px;height:7px;border-radius:2px;background:var(--accent);flex:none}
+.review-share{display:grid;gap:3px}
+.review-meter,.review-meter i{display:block;height:3px;border-radius:3px}
+.review-meter{background:#e4edf4}
+.review-meter i{background:var(--accent)}
+.review-row dl{margin:0;padding:6px 14px 10px 29px;color:#344e65;font-size:.78rem}
+.review-row dl>div{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.review-row dd{margin:0;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  .review-kpis{grid-template-columns:minmax(0,1fr)}
+  .review-columns,.review-row summary{grid-template-columns:minmax(0,1fr) max-content 46px;gap:6px;padding-inline:8px}
+}
+
+.review-period-layout{display:grid;grid-template-columns:minmax(160px,220px) minmax(0,1fr);align-items:start;gap:14px}
+.review-period{display:grid;gap:10px;margin:0;padding:13px;border:1px solid #cbd9e6;border-radius:9px;background:#fff}
+.review-period h3,.review-period p{margin:0}
+.review-period h3{font-size:.94rem}
+.review-period label{display:grid;gap:4px;margin:0;color:#344e65;font-size:.78rem;font-weight:700}
+.review-period input{width:100%;min-width:0;margin:0}
+.review-period fieldset{display:grid;gap:7px;margin:0;padding:8px;border:1px solid #d7e3ed;border-radius:6px}
+.review-period legend{padding-inline:3px;font-size:.78rem;font-weight:700}
+.review-period button{margin:0;background:#174462;color:#fff;border-color:#174462}
+.review-period [role="status"]{color:#843c27;font-size:.76rem}
+.review-period [role="status"]:empty{display:none}
+.review-results{display:grid;gap:12px;min-width:0}
+.review-data-note,.review-unavailable{margin:0;color:#52677b;font-size:.76rem}
+.review-unavailable{padding:4px 14px 10px}
+@media(max-width:800px){.review-period-layout{grid-template-columns:minmax(0,1fr)}}
+
+
+html[data-cost-circuit] .job-header-actions :is(#openCosts,.labour-report-link,.circuit-view-link,#payrollSignIn,#payrollSignOut){
+  background:#eaf3fc;color:#153653;border-color:#a3bfd6;
+  transition:background-color .15s,border-color .15s,box-shadow .15s;
+}
+html[data-cost-circuit] .job-header-actions :is(#openCosts,.labour-report-link,.circuit-view-link,#payrollSignIn,#payrollSignOut):hover{background:#fff;border-color:#83b9d6}
+html[data-cost-circuit] .job-header-actions :is(#openCosts,.labour-report-link,.circuit-view-link,#payrollSignIn,#payrollSignOut):active{background:#cce8ee;box-shadow:inset 0 2px 3px #24476035}
+html[data-cost-circuit] .job-header-actions .circuit-view-link[aria-current="page"]{background:#d5eeed;border-color:#7fbcb8;color:#153b4d}
+#costCircuit:not(.cost-review) .review-period{display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px;margin-bottom:12px;padding:8px 10px}
+#costCircuit:not(.cost-review) .review-period h3{align-self:center}
+#costCircuit:not(.cost-review) .review-period fieldset{display:flex;flex-wrap:wrap;align-items:end;gap:5px 8px;padding:0;border:0}
+#costCircuit:not(.cost-review) .review-period legend{padding:0;margin-bottom:2px}
+#costCircuit:not(.cost-review) .review-period input{min-height:30px}
+#costCircuit:not(.cost-review) .review-period button{min-height:30px}
+#costCircuit:not(.cost-review) .review-period [role="status"]{flex-basis:100%}
+.circuit-period-context{color:#445e74;font-size:.78rem}
+.circuit-period-analysis{display:contents}
+
+html[data-cost-circuit] .review-period :is(input[type="date"],input[type="month"]){
+  background:#fff;color:#153653;border:1px solid #a3bfd6;color-scheme:light;
+}
+html[data-cost-circuit] .review-period :is(input,button):focus-visible{outline:2px solid #218482;outline-offset:2px}
+html[data-cost-circuit] .review-period .review-calendar{background:#eaf3fc;color:#153653;border-color:#a3bfd6}
+.review-date-fields{display:grid;gap:7px;min-width:0}
+#costCircuit:not(.cost-review) .review-date-fields{display:flex;flex-wrap:wrap;align-items:end;gap:5px 8px}
+html[data-cost-circuit] .review-period :is(.review-calendar,.review-period-apply){
+  flex:0 0 auto;justify-self:start;width:auto;min-width:0;min-height:26px;height:26px;
+  padding:2px 8px;font-size:.69rem;line-height:1.2;white-space:nowrap;
+}
+#costCircuit:not(.cost-review) .review-period :is(.review-calendar,.review-period-apply){min-height:26px}
+html[data-cost-circuit] .review-period .review-period-apply{background:#eaf3fc;color:#153653;border-color:#a3bfd6}
+html[data-cost-circuit] .review-period .review-period-apply:hover{background:#d8e9f5}
+html[data-cost-circuit] #rangeDialog{color:#153653;border-color:#93b5c8;background:#eff6fb}
+html[data-cost-circuit] #rangeDialog .calendar button.in-range{background:#d5eeed;color:#153653}
+html[data-cost-circuit] #rangeDialog .calendar button.endpoint{background:#15304c;color:#fff;border-color:#15304c}
+html[data-cost-circuit] #rangeDialog #applyDates{background:#176970;color:#fff;border-color:#176970}
+html[data-cost-circuit] .job-header-actions :is(#openCosts,.labour-report-link,.circuit-view-link,#payrollSignIn,#payrollSignOut){
+  box-shadow:0 2px 0 #0e263d68;
+}
+html[data-cost-circuit] .job-header-actions :is(#openCosts,.labour-report-link,.circuit-view-link,#payrollSignIn,#payrollSignOut):active,
+html[data-cost-circuit]:has(#costSettings[open]) #openCosts,
+html[data-cost-circuit]:has(#payrollLogin[open]) #payrollSignIn,
+html[data-cost-circuit]:not(:has(#costSettings[open],#payrollLogin[open])) .circuit-view-link[aria-current="page"]{
+  background:#cce8ee;border-color:#7fbcb8;color:#153b4d;box-shadow:inset 0 2px 4px #24476046;
+  transform:translateY(1px);
+}
+html[data-cost-circuit]:has(#costSettings[open],#payrollLogin[open]) .circuit-view-link[aria-current="page"]{
+  background:#eaf3fc;border-color:#a3bfd6;color:#153653;
+}
+
+#costCircuit .review-period{background:#15304c;border-color:#284d67}
+#costCircuit .review-period :is(label,legend){color:#dceaf5}
+#costCircuit .review-period :is(input,select){
+  background:#183b58;color:#f2f8ff;border:1px solid #63839d;color-scheme:dark;
+  min-height:30px;width:auto;margin:0;
+}
+#costCircuit .review-date-fields{
+  display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;color:#dceaf5;
+}
+#costCircuit .review-period [role="status"]{color:#ffddbe}
+.circuit-labour-note{margin:0 0 8px;color:#445e74;font-size:.76rem}
+
+
+.cost-dashboard-back{
+  display:inline-flex;align-items:center;gap:4px;padding:7px 10px;border:1px solid #b5cee1;
+  border-radius:5px;background:#eaf4ff;color:#1c4363;font-size:.8rem;font-weight:750;
+  line-height:1.2;text-decoration:none;white-space:nowrap;
+}
+.cost-dashboard-back:hover{background:#fff}
