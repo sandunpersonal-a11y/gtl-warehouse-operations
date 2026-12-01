@@ -202,8 +202,14 @@
 
   function costPeriodForm(){
     return `<form class="review-period" aria-label="Cost period">
-        <label>Month<input name="month" type="month" min="1900-01" max="2099-12" placeholder="YYYY-MM"></label>
-        <label>Week<select name="week"><option value="">All Week</option></select></label>
+        <div class="circuit-month-control">
+          <span id="circuitMonthLabel">Month</span>
+          <div class="circuit-month-fields">
+            <select name="month" aria-label="Month"></select>
+            <select name="year" aria-label="Year"></select>
+          </div>
+        </div>
+        <div class="circuit-week-control"><span>Week</span><select name="week" aria-label="Week"><option value="">All weeks</option></select></div>
         <div class="circuit-date-control">
           <span id="circuitRangeLabel">Date Range</span>
           <button type="button" id="circuitRangeButton" aria-haspopup="dialog" aria-controls="rangeDialog" aria-labelledby="circuitRangeLabel circuitRangeText">
@@ -215,60 +221,135 @@
       </form>`;
   }
 
+  function periodDropdown(select){
+    const picker = document.createElement('div');
+    picker.className = 'circuit-picker';
+    picker.innerHTML = '<button class="circuit-picker-trigger" type="button" aria-expanded="false"></button><div class="circuit-picker-options" hidden></div>';
+    select.after(picker);
+    select.hidden = true;
+    const trigger = picker.firstElementChild;
+    const options = picker.lastElementChild;
+    function setOpen(open){
+      trigger.setAttribute('aria-expanded',String(open));
+      options.hidden = !open;
+    }
+    function sync(){
+      const label = select.selectedOptions[0]?.text || 'Select '+select.name;
+      trigger.textContent = label;
+      trigger.setAttribute('aria-label',select.getAttribute('aria-label')+', '+label);
+      trigger.disabled = select.disabled;
+      options.replaceChildren(...Array.from(select.options).filter(option=>!option.disabled).map(option=>{
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = option.text;
+        button.setAttribute('aria-pressed',String(option.selected));
+        button.addEventListener('click',()=>{
+          select.value = option.value;
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+          setOpen(false);
+          trigger.focus();
+        });
+        return button;
+      }));
+    }
+    trigger.addEventListener('click',()=>{
+      if(!options.hidden){setOpen(false);return;}
+      setOpen(true);
+      (options.querySelector('[aria-pressed="true"]') ?? options.firstElementChild)?.focus();
+    });
+    picker.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && !options.hidden){
+        setOpen(false);
+        trigger.focus();
+      }
+      if(!['ArrowDown','ArrowUp'].includes(event.key)) return;
+      event.preventDefault();
+      if(options.hidden){trigger.click();return;}
+      const next = event.key==='ArrowDown' ? event.target.nextElementSibling : event.target.previousElementSibling;
+      if(next?.parentElement===options) next.focus();
+    });
+    picker.addEventListener('focusout',event=>{
+      if(!picker.contains(event.relatedTarget)) setOpen(false);
+    });
+    document.addEventListener('pointerdown',event=>{
+      if(!picker.contains(event.target)) setOpen(false);
+    });
+    return sync;
+  }
+
   function bindCostPeriod(mount,onChange){
     const form = mount.querySelector('form');
-    const {month,week} = form.elements;
+    const {month,year,week} = form.elements;
+    const names = new Intl.DateTimeFormat('en-LK',{month:'long',timeZone:'UTC'});
+    month.replaceChildren(new Option('Select month',''),...Array.from({length:12},(_,index)=>
+      new Option(names.format(new Date(Date.UTC(2026,index,1))),String(index+1).padStart(2,'0'))));
+    month.options[0].disabled = true;
+    year.replaceChildren(new Option('2026'),new Option('2027'));
+    const syncDropdowns = [month,year,week].map(periodDropdown);
+    const monthValue = ()=>month.value && year.value ? year.value+'-'+month.value : '';
+    const setMonth = (value,full=true)=>{
+      year.value = value.slice(0,4);
+      month.value = full ? value.slice(5,7) : '';
+    };
+    const resetMonth = ()=>{
+      const value = document.getElementById('monthFilter').value || defaultDashboardMonth;
+      setMonth(/^(2026|2027)-/.test(value)?value:'2026'+value.slice(4));
+    };
     const status = mount.querySelector('#reviewPeriodStatus');
     const rangeButton = mount.querySelector('#circuitRangeButton');
     const rangeText = mount.querySelector('#circuitRangeText');
     let applied;
     let monthWeeks = new Map();
-    function updatePeriod(bounds){
-      applied = [bounds.date,bounds.periodEnd];
+    function updatePeriod(bounds,label){
+      syncDropdowns.forEach(sync=>sync());
+      applied = [bounds.date,bounds.periodEnd,label ?? [bounds.date,bounds.periodEnd].join(' – ')];
       status.textContent = '';
-      rangeText.textContent = applied.join(' – ');
+      rangeText.textContent = applied.slice(0,2).join(' – ');
       onChange(...applied);
     }
     function updateWeeks(){
-      week.replaceChildren(new Option('All Week',''));
-      week.disabled = !month.value;
+      week.replaceChildren(new Option('All weeks',''));
+      week.disabled = !monthValue();
       monthWeeks = new Map();
       if(week.disabled) return;
-      const bounds=monthBounds(month.value);
+      const bounds=monthBounds(monthValue());
       for(let cursor=monday(bounds.date);cursor<=bounds.periodEnd;cursor=addDays(cursor,7)){
         const first = cursor<bounds.date ? bounds.date : cursor;
         const sunday = addDays(cursor,6);
         const last = sunday>bounds.periodEnd ? bounds.periodEnd : sunday;
         monthWeeks.set(cursor,{date:first,periodEnd:last});
-        week.add(new Option('Week '+weekNumber(cursor)+' · '+first.slice(-2)+'–'+last.slice(-2),cursor));
+        week.add(new Option('Week '+String(weekNumber(cursor)).padStart(2,'0'),cursor));
       }
     }
     function applyMonth(){
-      if(!/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(month.value) || !month.checkValidity()){
-        if(month.value) status.textContent = 'Enter the month as YYYY-MM.';
-        return;
-      }
+      const selected = monthValue();
+      if(!selected) return;
       updateWeeks();
-      updatePeriod(monthBounds(month.value));
+      updatePeriod(monthBounds(selected),month.selectedOptions[0].text+' '+year.value);
     }
     month.addEventListener('change',applyMonth);
-    week.addEventListener('change',()=>updatePeriod(monthWeeks.get(week.value)??monthBounds(month.value)));
+    year.addEventListener('change',applyMonth);
+    week.addEventListener('change',()=>{
+      if(!monthValue()) return;
+      if(!week.value){applyMonth();return;}
+      updatePeriod(monthWeeks.get(week.value),week.selectedOptions[0].text+' · '+month.selectedOptions[0].text+' '+year.value);
+    });
     rangeButton.addEventListener('click',()=>{
       openDashboardCalendar(...(applied??['','']),(start,end)=>{
         if(!start || !end){
-          month.value = month.value || document.getElementById('monthFilter').value || defaultDashboardMonth;
+          if(!monthValue()) resetMonth();
           applyMonth();
           return;
         }
         const bounds = monthBounds(start.slice(0,7));
-        month.value = bounds.date===start && bounds.periodEnd===end ? start.slice(0,7) : '';
+        setMonth(start,bounds.date===start && bounds.periodEnd===end);
         updateWeeks();
-        updatePeriod({date:start,periodEnd:end});
+        updatePeriod({date:start,periodEnd:end},monthValue()?month.selectedOptions[0].text+' '+year.value:undefined);
       });
     });
     form.addEventListener('submit',event=>event.preventDefault());
     document.addEventListener('dashboard-cost-review-update',()=>{if(applied) onChange(...applied);});
-    month.value = document.getElementById('monthFilter').value || defaultDashboardMonth;
+    resetMonth();
     applyMonth();
   }
 
@@ -329,7 +410,7 @@
     const workforce = displayCosts.slice(0,2);
     const order = ['area','equipment','transport','consumables','vas','third-party'];
     mount.innerHTML = `${costPeriodForm()}
-      <div class="circuit-section-head"><h2 id="costCircuitTitle">Job Cost Breakdown</h2><span class="circuit-period-context"></span></div>
+      <div class="circuit-section-head"><h2 id="costCircuitTitle">Job Cost Overview</h2></div>
       <p class="circuit-status" role="status"></p><p class="circuit-labour-note" role="status"></p>
       <div class="circuit-stage"><div class="circuit-layout">
         <canvas class="circuit-wiring" aria-hidden="true"></canvas>
@@ -345,19 +426,19 @@
     const analysis = mount.querySelector('.circuit-period-analysis');
     const totalLabel = mount.querySelector('.circuit-total span');
     const totalAmount = mount.querySelector('.circuit-total strong');
-    const contextLabel = mount.querySelector('.circuit-period-context');
+    const title = mount.querySelector('#costCircuitTitle');
     const currentLink = document.querySelector('.circuit-view-link');
     currentLink?.setAttribute('aria-current','page');
-    bindCostPeriod(mount,(start,end)=>{
-      const {context,lines,labourNote} = dashboardCostReview(start,end);
-      mount.querySelector('.circuit-labour-note').textContent = labourNote;
+    bindCostPeriod(mount,(start,end,periodLabel)=>{
+      const {lines,labourNote} = dashboardCostReview(start,end);
+      mount.querySelector('.circuit-labour-note').textContent = labourNote.replace(/ across all customers(?=\.)/,'').replace(/^Labour Cost covers all customers in the Labour Report\.\s*/,'');
       displayCosts = costs.map(item=>{
         const entries = lines[item.id];
         return {...item,amount:entries?.length ? total(entries.map(([,amount])=>({amount}))):null};
       });
       const available = displayCosts.some(item=>item.amount!==null);
       jobTotal = total(displayCosts);
-      contextLabel.textContent = [context,start+' – '+end].filter(Boolean).join(' · ');
+      title.textContent = 'Job Cost Overview · '+periodLabel;
       totalLabel.textContent = 'Recorded Job Cost';
       totalAmount.textContent = available?format(jobTotal):'—';
       for (const item of displayCosts) {
