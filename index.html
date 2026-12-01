@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#112741">
-<link rel="stylesheet" href="./circuit-dashboard.css?v=circuit-cost-header">
+<link rel="stylesheet" href="./circuit-dashboard.css?v=circuit-shared-calendar">
 <script>
 const requestedView = new URLSearchParams(location.search);
 if(requestedView.get('view')==='circuit'){
@@ -1617,7 +1617,7 @@ el('reset').addEventListener('click',()=>{
   render();
   observeChartFills();
 });
-let month,draftFrom,draftTo;
+let month,draftFrom,draftTo,calendarSelectionHandler;
 function paintCalendar(){
   const year=month.getUTCFullYear(), number=month.getUTCMonth();
   const first=iso(month), offset=(month.getUTCDay()+6)%7;
@@ -1634,12 +1634,14 @@ function paintCalendar(){
       return `<button data-day="${day}" aria-label="${day}" aria-pressed="${Boolean(endpoint||between)}" class="${endpoint?'endpoint':between?'in-range':''}">${index+1}</button>`;
     }).join('');
 }
-el('dateRange').addEventListener('click',()=>{
-  draftFrom=from; draftTo=to;
-  month=date((from||activeOperations().at(-1)?.start||iso(new Date())).slice(0,7)+'-01');
+function openDashboardCalendar(start,end,onSelect){
+  draftFrom=start; draftTo=end;
+  calendarSelectionHandler=onSelect;
+  month=date((start||activeOperations().at(-1)?.start||iso(new Date())).slice(0,7)+'-01');
   paintCalendar();
   el('rangeDialog').showModal();
-});
+}
+el('dateRange').addEventListener('click',()=>openDashboardCalendar(from,to));
 function moveMonth(offset){
   month=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+offset,1));
   paintCalendar();
@@ -1659,6 +1661,13 @@ el('calendar').addEventListener('click',event=>{
   el('calendar').querySelector(`[data-day="${day}"]`).focus();
 });
 function commitDates(start,end){
+  if(calendarSelectionHandler){
+    const onSelect=calendarSelectionHandler;
+    calendarSelectionHandler=undefined;
+    el('rangeDialog').close();
+    onSelect(start,end);
+    return;
+  }
   from=start; to=end;
   el('week').value='';
   el('monthFilter').value='';
@@ -1668,6 +1677,7 @@ function commitDates(start,end){
 }
 el('clearDates').addEventListener('click',()=>commitDates('',''));
 el('cancelDates').addEventListener('click',()=>el('rangeDialog').close());
+el('rangeDialog').addEventListener('close',()=>{calendarSelectionHandler=undefined;});
 el('applyDates').addEventListener('click',()=>commitDates(draftFrom,draftTo));
 const legacyCostStorageKey='dsv-decathlon-cost-settings-v1';
 const allJobsCostKey='__gtl_all_jobs__';
@@ -4062,7 +4072,7 @@ if('costCircuit' in document.documentElement.dataset){
   labourModel.src='./labour-efficiency.js?v=labour-report-admin-release';
   labourModel.addEventListener('load',()=>{
     const circuitScript=document.createElement('script');
-    circuitScript.src='./circuit-costs.js?v=circuit-all-customer-labour';
+    circuitScript.src='./circuit-costs.js?v=circuit-shared-calendar';
     document.body.append(circuitScript);
   },{once:true});
   document.body.append(labourModel);

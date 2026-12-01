@@ -204,37 +204,30 @@
     return `<form class="review-period" aria-label="Cost period">
         <label>Month<input name="month" type="month" min="1900-01" max="2099-12" placeholder="YYYY-MM"></label>
         <label>Week<select name="week"><option value="">All Week</option></select></label>
-        <fieldset><legend>Date Range</legend>
-          <div class="review-date-fields">
-            <input name="start" aria-label="Start date" type="date" min="1900-01-01" max="2099-12-31" required>
-            <span aria-hidden="true">–</span>
-            <input name="end" aria-label="End date" type="date" min="1900-01-01" max="2099-12-31" required>
-          </div>
-        </fieldset>
+        <div class="circuit-date-control">
+          <span id="circuitRangeLabel">Date Range</span>
+          <button type="button" id="circuitRangeButton" aria-haspopup="dialog" aria-controls="rangeDialog" aria-labelledby="circuitRangeLabel circuitRangeText">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            <span id="circuitRangeText">Select dates</span>
+          </button>
+        </div>
         <p id="reviewPeriodStatus" role="status"></p>
       </form>`;
   }
 
   function bindCostPeriod(mount,onChange){
     const form = mount.querySelector('form');
-    const {month,week,start,end} = Object.fromEntries(['month','week','start','end'].map(name=>[name,form.elements.namedItem(name)]));
+    const {month,week} = form.elements;
     const status = mount.querySelector('#reviewPeriodStatus');
+    const rangeButton = mount.querySelector('#circuitRangeButton');
+    const rangeText = mount.querySelector('#circuitRangeText');
     let applied;
     let monthWeeks = new Map();
-    function applyRange(){
-      if(!start.value || !end.value || !start.checkValidity() || !end.checkValidity()) return;
-      if(start.value>end.value){
-        status.textContent = 'The end date must be on or after the start date.';
-        return;
-      }
-      applied = [start.value,end.value];
-      status.textContent = '';
-      onChange(...applied);
-    }
     function updatePeriod(bounds){
-      start.value=bounds.date;
-      end.value=bounds.periodEnd;
-      applyRange();
+      applied = [bounds.date,bounds.periodEnd];
+      status.textContent = '';
+      rangeText.textContent = applied.join(' – ');
+      onChange(...applied);
     }
     function updateWeeks(){
       week.replaceChildren(new Option('All Week',''));
@@ -258,20 +251,24 @@
       updateWeeks();
       updatePeriod(monthBounds(month.value));
     }
-    function applyCustomRange(){
-      applyRange();
-      if(applied?.[0]!==start.value || applied?.[1]!==end.value) return;
-      const bounds = monthBounds(start.value.slice(0,7));
-      month.value = bounds.date===start.value && bounds.periodEnd===end.value?start.value.slice(0,7):'';
-      updateWeeks();
-    }
     month.addEventListener('change',applyMonth);
     week.addEventListener('change',()=>updatePeriod(monthWeeks.get(week.value)??monthBounds(month.value)));
-    start.addEventListener('change',applyCustomRange);
-    end.addEventListener('change',applyCustomRange);
-    form.addEventListener('submit',event=>{event.preventDefault();applyCustomRange();});
+    rangeButton.addEventListener('click',()=>{
+      openDashboardCalendar(...(applied??['','']),(start,end)=>{
+        if(!start || !end){
+          month.value = month.value || document.getElementById('monthFilter').value || defaultDashboardMonth;
+          applyMonth();
+          return;
+        }
+        const bounds = monthBounds(start.slice(0,7));
+        month.value = bounds.date===start && bounds.periodEnd===end ? start.slice(0,7) : '';
+        updateWeeks();
+        updatePeriod({date:start,periodEnd:end});
+      });
+    });
+    form.addEventListener('submit',event=>event.preventDefault());
     document.addEventListener('dashboard-cost-review-update',()=>{if(applied) onChange(...applied);});
-    month.value = document.getElementById('monthFilter').value;
+    month.value = document.getElementById('monthFilter').value || defaultDashboardMonth;
     applyMonth();
   }
 
