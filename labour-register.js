@@ -218,7 +218,7 @@
       const table = make('table','');
       const header = make('thead','');
       const row = make('tr','');
-      row.append(...['Vehicle Type','Operation','Vehicles','Default Rate (L / U)','Actual Total'].map(label=>{
+      row.append(...['Vehicle Type','Operation','Vehicles','Default Rate','Actual Total'].map(label=>{
         const cell = make('th',label);
         cell.scope = 'col';
         return cell;
@@ -232,15 +232,17 @@
         : new Set([...mainTypes,...base.keys(),...recordedTypes]);
       for (const type of types) {
         const rows = visits.filter(visit=>(visit.vehicleType||'Unclassified')===type);
-        const {loading,unloading} = base.get(type)??{};
-        const rateText = rate=>Number.isFinite(rate)?currency.format(rate):'—';
-        const defaultRate = loading===unloading ? rateText(loading) : rateText(loading)+' / '+rateText(unloading);
-        const cost = manpowerCost(rows);
-        const line = make('tr','');
-        line.append(...[type==='LRY'?'Lorry':labourVehicleLabel(type),'Loading / Unloading',rows.length,
-          defaultRate,displayCost(cost.amount)+(cost.missing?' · '+cost.missing+' without rates':'')]
-          .map(value=>make('td',value)));
-        body.append(line);
+        for (const [direction,label] of [['loading','Loading'],['unloading','Unloading']]) {
+          const operationRows = rows.filter(visit=>visit.direction===direction);
+          const rate = base.get(type)?.[direction];
+          const cost = manpowerCost(operationRows);
+          const line = make('tr','');
+          line.append(...[type==='LRY'?'Lorry':labourVehicleLabel(type),label,operationRows.length,
+            Number.isFinite(rate)?currency.format(rate):'—',
+            displayCost(cost.amount)+(cost.missing?' · '+cost.missing+' without rates':'')]
+            .map(value=>make('td',value)));
+          body.append(line);
+        }
       }
       table.append(header,body);
       scroll.append(table);
