@@ -230,19 +230,25 @@
       const types = scoped
         ? new Set([...mainTypes.filter(type=>recordedTypes.has(type)),...recordedTypes])
         : new Set([...mainTypes,...base.keys(),...recordedTypes]);
-      for (const type of types) {
-        const rows = visits.filter(visit=>(visit.vehicleType||'Unclassified')===type);
-        for (const [direction,label] of [['loading','Loading'],['unloading','Unloading']]) {
-          const operationRows = rows.filter(visit=>visit.direction===direction);
+      const costText = cost=>displayCost(cost.amount)+(cost.missing?' · '+cost.missing+' without rates':'');
+      for (const [direction,label] of [['unloading','Unloading'],['loading','Loading']]) {
+        const operationRows = visits.filter(visit=>visit.direction===direction);
+        for (const type of types) {
+          const rows = operationRows.filter(visit=>(visit.vehicleType||'Unclassified')===type);
           const rate = base.get(type)?.[direction];
-          const cost = manpowerCost(operationRows);
           const line = make('tr','');
-          line.append(...[type==='LRY'?'Lorry':labourVehicleLabel(type),label,operationRows.length,
-            Number.isFinite(rate)?currency.format(rate):'—',
-            displayCost(cost.amount)+(cost.missing?' · '+cost.missing+' without rates':'')]
+          line.append(...[type==='LRY'?'Lorry':labourVehicleLabel(type),label,rows.length,
+            Number.isFinite(rate)?currency.format(rate):'—',costText(manpowerCost(rows))]
             .map(value=>make('td',value)));
           body.append(line);
         }
+        const subtotal = make('tr','');
+        const heading = make('th',label+' Total');
+        heading.scope = 'row';
+        heading.colSpan = 2;
+        subtotal.append(heading,...[operationRows.length,'—',costText(manpowerCost(operationRows))]
+          .map(value=>make('th',value)));
+        body.append(subtotal);
       }
       table.append(header,body);
       scroll.append(table);
