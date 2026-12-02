@@ -6,17 +6,11 @@
   const manpowerView = params.get('mode')==='manpower';
   const requestedMonth = params.get('month');
   let openRequestedPayrollIssues = !manpowerView && params.get('report')==='payroll-issues';
-  const fromCircuit = params.get('from')==='circuit';
   if (manpowerView) {
     document.documentElement.dataset.manpowerView = '';
     el('labourReportHeading').textContent = 'Manpower Cost';
     el('registerTitle').textContent = 'Monthly Manpower Operations';
     el('manpowerRateColumn').hidden = false;
-  }
-  if (fromCircuit) {
-    const dashboard = document.querySelector('header a');
-    dashboard.href = './index.html?view=circuit';
-    dashboard.textContent = '← Back to Dashboard';
   }
 
   const make = (tag, value) => Object.assign(document.createElement(tag), {textContent:value});
@@ -50,7 +44,7 @@
   const sriLankaTime = new Intl.DateTimeFormat('en-LK',{timeZone:'Asia/Colombo',dateStyle:'medium',timeStyle:'short'});
   const localMonths = new Map();
   let rates = new Map();
-  const keys = row => JSON.stringify([row.agent,row.vehicleType,row.direction,row.department??'',row.customer??'']);
+  const keys = labourAgencyRateKey;
   const hourText = new Intl.NumberFormat('en-LK',{minimumFractionDigits:1,maximumFractionDigits:2});
   const currency = new Intl.NumberFormat('en-LK',{style:'currency',currency:'LKR'});
   const elapsed = row => (Date.parse(row.end+'Z')-Date.parse(row.start+'Z'))/3600000;
@@ -117,10 +111,7 @@
     el('departmentNarrative').replaceChildren(...departmentSummary.map(sentence=>make('p',sentence)));
   }
 
-  function agencyRate(row) {
-    const lookup = (department,customer)=>rates.get(keys({...row,department,customer}));
-    return lookup(row.account,row.customer) ?? lookup(row.account,'') ?? lookup('','');
-  }
+  const agencyRate = row => resolveLabourAgencyRate(rates,row);
 
   function agencyScopeRows() {
     const department = el('account').value;
@@ -156,6 +147,108 @@
     return {amount:priced || !missing ? cents/100 : null,missing};
   }
 
+  function showManpowerBreakdown(rows,agent) {
+    const department = el('account').value;
+    const customer = el('customerFilter').value;
+    const scoped = Boolean(department || customer);
+    const scope = [reportMonth,department||'All departments',customer?shortCustomer(customer):'All customers'];
+    const groups = new Map();
+    const mainTypes = ['LRY','20GP','40HC'];
+    const displayCost = value=>value===null?'—':currency.format(value);
+    for (const row of rows) {
+      if (!groups.has(row.account)) groups.set(row.account,[]);
+      groups.get(row.account).push(row);
+    }
+    const departments = [...groups].map(([account,visits])=>({account,visits,cost:manpowerCost(visits)}));
+    departments.sort((a,b)=>(b.cost.amount??-1)-(a.cost.amount??-1)||a.account.localeCompare(b.account));
+    function departmentRow(account,visits,cost) {
+      const counts = mainTypes.map(type=>visits.filter(row=>row.vehicleType===type).length);
+      const loading = manpowerCost(visits.filter(row=>row.direction==='loading'));
+      const unloading = manpowerCost(visits.filter(row=>row.direction==='unloading'));
+      const tr = make('tr','');
+      const labels = ['Department','Lorry','20GP','40HC / 40GP','Loading Cost','Unloading Cost','Total Cost'];
+      tr.append(...[account,...counts,displayCost(loading.amount),displayCost(unloading.amount),
+        displayCost(cost.amount)].map((value,index)=>{
+          const cell = make('td',value);
+          cell.dataset.column = labels[index];
+          return cell;
+        }));
+      return tr;
+    }
+    el('manpowerDepartmentRows').replaceChildren(...departments.map(({account,visits,cost})=>departmentRow(account,visits,cost)));
+    el('manpowerDepartmentTotal').replaceChildren(...(rows.length
+      ? [departmentRow('Grand Total',rows,manpowerCost(rows))] : []));
+
+    el('manpowerBreakdownStatus').textContent = rows.length
+      ? [...scope,agent].filter(Boolean).join(' · ')
+      : 'No loading or unloading operations for this selection.';
+    el('manpowerBreakdownTable').hidden = !rows.length;
+    el('manpowerDefaultContext').textContent = [...scope,'LKR per operation'].join(' · ');
+    const otherAgents = new Map();
+    for(const row of agencyScopeRows()){
+      if(!otherAgents.has(row.agent)) otherAgents.set(row.agent,[]);
+      otherAgents.get(row.agent).push(row);
+    }
+    const defaults = new Map();
+    for (const [key,rate] of rates) {
+      const [name,type,direction,department,customer] = JSON.parse(key);
+      if(!['loading','unloading'].includes(direction) || department || customer) continue;
+      if(!defaults.has(name)) defaults.set(name,new Map());
+      const types = defaults.get(name);
+      if(!types.has(type)) types.set(type,{});
+      types.get(type)[direction] = rate;
+      if(!scoped && !otherAgents.has(name)) otherAgents.set(name,[]);
+    }
+    el('manpowerBreakdown').hidden = !otherAgents.size && !scoped;
+    if (!otherAgents.size) {
+      el('manpowerDefaultRates').replaceChildren(make('p','No manpower agents for this selection.'));
+      return;
+    }
+    el('manpowerDefaultRates').replaceChildren(...[...otherAgents].sort(([a],[b])=>a.localeCompare(b)).map(([name,visits])=>{
+      const section = make('details','');
+      section.className = 'manpower-agent-summary';
+      section.open = true;
+      const total = manpowerCost(visits);
+      section.append(make('summary',name+' · '+(total.amount===null?'—':currency.format(total.amount))+
+        (total.missing?' · '+total.missing+' without rates':'')));
+      const scroll = make('div','');
+      scroll.className = 'scroll';
+      scroll.tabIndex = 0;
+      scroll.setAttribute('aria-label',name+' loading and unloading rates and costs');
+      const table = make('table','');
+      const header = make('thead','');
+      const row = make('tr','');
+      row.append(...['Vehicle Type','Operation','Vehicles','Default Rate (L / U)','Actual Total'].map(label=>{
+        const cell = make('th',label);
+        cell.scope = 'col';
+        return cell;
+      }));
+      header.append(row);
+      const body = make('tbody','');
+      const base = defaults.get(name)??new Map();
+      const recordedTypes = new Set(visits.map(visit=>visit.vehicleType||'Unclassified'));
+      const types = scoped
+        ? new Set([...mainTypes.filter(type=>recordedTypes.has(type)),...recordedTypes])
+        : new Set([...mainTypes,...base.keys(),...recordedTypes]);
+      for (const type of types) {
+        const rows = visits.filter(visit=>(visit.vehicleType||'Unclassified')===type);
+        const {loading,unloading} = base.get(type)??{};
+        const rateText = rate=>Number.isFinite(rate)?currency.format(rate):'—';
+        const defaultRate = loading===unloading ? rateText(loading) : rateText(loading)+' / '+rateText(unloading);
+        const cost = manpowerCost(rows);
+        const line = make('tr','');
+        line.append(...[type==='LRY'?'Lorry':labourVehicleLabel(type),'Loading / Unloading',rows.length,
+          defaultRate,displayCost(cost.amount)+(cost.missing?' · '+cost.missing+' without rates':'')]
+          .map(value=>make('td',value)));
+        body.append(line);
+      }
+      table.append(header,body);
+      scroll.append(table);
+      section.append(scroll);
+      return section;
+    }));
+  }
+
   function updateTotalCost(labour, manpower, labourIncomplete=false) {
     const total = el('combinedTotalCost');
     if (!total) return;
@@ -169,7 +262,6 @@
     if (!share.hidden) {
       const labourShare = 100*Math.round(labour*100)/cents;
       const rounded = Math.round(labourShare*10);
-      share.style.setProperty('--labour-share',labourShare+'%');
       el('labourCostShare').textContent = 'Labour '+(rounded/10).toFixed(1)+'%';
       el('manpowerCostShare').textContent = 'Manpower '+((1000-rounded)/10).toFixed(1)+'%';
     }
@@ -214,9 +306,6 @@
         const share = make('div','');
         share.id = 'combinedCostShare';
         share.hidden = true;
-        const bar = make('div','');
-        bar.className = 'combined-cost-bar';
-        bar.setAttribute('aria-hidden','true');
         const legend = make('div','');
         legend.className = 'combined-cost-legend';
         for (const id of ['labourCostShare','manpowerCostShare']) {
@@ -224,9 +313,11 @@
           label.id = id;
           legend.append(label);
         }
-        share.append(bar,legend);
-        item.append(share);
-        return item;
+        share.append(legend);
+        const group = make('div','');
+        group.className = 'metric-total-group';
+        group.append(item,share);
+        return group;
       }
       const amount = make('strong',value);
       const summary = make('div','');
@@ -320,6 +411,7 @@
         ...row.operators,...row.clerks,...row.supervisors].some(value => value.toLowerCase().includes(query))));
     filteredRows = matches;
     if (manpowerView) {
+      showManpowerBreakdown(matches,agent);
       const total = manpowerCost(matches);
       el('manpowerReportTotal').textContent = matches.length
         ? 'Recorded manpower cost · '+(total.amount===null?'—':currency.format(total.amount))+
@@ -356,24 +448,32 @@
 
   const rateDirections = direction => direction==='both'?['loading','unloading']:[direction];
 
-  function currentRateScope() {
+  function currentRateScope(reset=false) {
     const scope = el('rateScope');
     const department = el('account').value;
     const customer = el('customerFilter').value;
-    scope.options[1].disabled = !rateScopes || !department;
-    scope.options[2].disabled = !rateScopes || !department || !customer;
-    if (scope.selectedOptions[0]?.disabled) scope.value = 'default';
+    const preferred = department ? customer ? 'customer' : 'department' : 'default';
+    scope.options[0].disabled = Boolean(department);
+    scope.options[1].disabled = !department;
+    scope.options[2].disabled = !department || !customer;
+    if (reset || !scope.value || scope.selectedOptions[0]?.disabled) scope.value = preferred;
     const target = {
       department:scope.value==='default'?'':department,
       customer:scope.value==='customer'?customer:''
     };
-    el('rateScopeLabel').textContent = target.department
-      ? 'Applies to '+target.department+(target.customer?' · '+shortCustomer(target.customer):'')
-      : rateScopes ? 'Default for accounts without an override.' : 'Default rate. Department and customer overrides require the shared rate setup.';
-    return target;
+    const blocked = Boolean(target.department) && !rateScopes;
+    el('rateScopeLabel').textContent = blocked
+      ? 'Scoped rates are unavailable. Saving is disabled for this selection.'
+      : target.department
+      ? 'Applies only to '+target.department+(target.customer?' · '+shortCustomer(target.customer):'')+'.'
+      : 'Default for accounts without an override. Select a department to edit a scoped rate.';
+    el('rateAmount').disabled = blocked || role!=='payroll_admin';
+    el('rateForm').querySelector('button[type="submit"]').disabled = blocked || role!=='payroll_admin' || rateSaveInProgress;
+    return blocked ? null : target;
   }
 
-  function refreshRateFields() {
+  let rateSaveInProgress = false;
+  function refreshRateFields(resetScope=false) {
     const agent = el('rateAgent').value;
     const previousType = el('rateVehicle').value;
     const candidates = manpowerView ? agencyScopeRows() : operations;
@@ -381,7 +481,11 @@
     el('rateVehicle').replaceChildren(...types.map(type=>new Option(labourVehicleLabel(type),type)));
     if (types.includes(previousType)) el('rateVehicle').value = previousType;
     const vehicleType = el('rateVehicle').value;
-    const scope = currentRateScope();
+    const scope = currentRateScope(resetScope);
+    if (!scope) {
+      el('rateAmount').value = '';
+      return;
+    }
     const selected = rateDirections(el('rateDirection').value).map(direction=>rates.get(keys({agent,vehicleType,direction,...scope})));
     el('rateAmount').value = selected.every(rate=>rate===selected[0]) ? selected[0]??'' : '';
   }
@@ -577,9 +681,7 @@
     refreshCustomers();
     refreshAgencyOptions();
     el('rateStatus').textContent = role==='payroll_admin'?'':'Shared rates are editable by payroll administrators.';
-    el('rateAmount').disabled = role!=='payroll_admin';
-    el('rateForm').querySelector('button[type="submit"]').disabled = role!=='payroll_admin';
-    refreshRateFields();
+    refreshRateFields(true);
     for (const id of ['reportFilters','metrics','register','workload']) el(id).hidden = false;
     el('openEfficiency').disabled = !operations.length;
     updatePayrollIssuesAccess();
@@ -702,7 +804,7 @@
 
   el('rateForm').addEventListener('submit',async event => {
     event.preventDefault();
-    if (role!=='payroll_admin' || !reportMonth) return;
+    if (role!=='payroll_admin' || !reportMonth || rateSaveInProgress) return;
     const month = reportMonth;
     const amount = el('rateAmount').valueAsNumber;
     const agent = el('rateAgent').value;
@@ -710,23 +812,30 @@
     const direction = el('rateDirection').value;
     if (!agent || !vehicleType || !['loading','unloading','both'].includes(direction) || !Number.isFinite(amount) || amount<0) return;
     const scope = currentRateScope();
+    if (!scope) return;
     const changes = rateDirections(direction).map(operation=>({
       month,agent,vehicle_type:vehicleType,direction:operation,amount,...(rateScopes?scope:{})
     }));
-    const submit = event.submitter;
-    if (submit) submit.disabled = true;
+    rateSaveInProgress = true;
+    currentRateScope();
     try {
-      const {error} = await labourClient.from('gtl_labour_agency_rates').upsert(changes);
+      const conflict = 'month,agent,vehicle_type,direction'+(rateScopes?',department,customer':'');
+      const {error} = await labourClient.from('gtl_labour_agency_rates').upsert(changes,{onConflict:conflict});
       if (error) throw error;
+      if (manpowerView && window.parent!==window) {
+        window.parent.postMessage({type:'gtl-manpower-rates-saved',month},location.origin);
+      }
       if (reportMonth===month) {
         for (const change of changes) rates.set(keys({agent,vehicleType,direction:change.direction,...scope}),amount);
         render();
-        el('rateStatus').textContent = (direction==='both'?'Loading and Unloading rates saved for ':'Shared rate saved for ')+month+'.';
+        const target = scope.department ? scope.department+(scope.customer?' · '+shortCustomer(scope.customer):'') : 'all accounts without an override';
+        el('rateStatus').textContent = (direction==='both'?'Loading and Unloading rates saved for ':'Rate saved for ')+target+' · '+month+'.';
       }
     } catch (error) {
       el('rateStatus').textContent = 'Could not save rate: '+error.message;
     } finally {
-      if (submit) submit.disabled = role!=='payroll_admin';
+      rateSaveInProgress = false;
+      currentRateScope();
     }
   });
   const costText = value => value===null?'—':currency.format(value);
@@ -1413,7 +1522,7 @@
       if (id==='account') refreshCustomers();
       if (id==='account' || id==='customerFilter') {
         if (manpowerView) refreshAgencyOptions();
-        refreshRateFields();
+        refreshRateFields(true);
       }
       page = 0;
       render();

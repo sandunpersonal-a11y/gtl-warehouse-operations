@@ -191,7 +191,8 @@ header h1{font-size:clamp(1rem,2.2vw,1.5rem);margin:.35rem 0}
 #payrollCostSection,#areaCostSection,#operatingCostSection{background:white;border:1px solid #d8e4ef;border-radius:8px;padding:10px;margin-bottom:8px}
 
 .cost-page-header{position:sticky;top:0;z-index:2;box-shadow:0 3px 8px #18364e30;align-items:center}
-#costSettings #cancelCosts{background:#eaf4ff;border-color:#b5cee1;color:#1c4363;padding:7px 10px;font-weight:750}
+#costSettings #cancelCosts{background:#155b50;border-color:#44897e;color:#fff;padding:7px 10px;font-weight:750}
+#costSettings #cancelCosts:hover{background:#1d6e60}
 #jobCharges select{min-width:130px;padding:4px 5px;font-size:.72rem}
 #vasDetailsField:not([hidden]){display:block;margin-top:8px}
 #vasDetails{display:block;width:100%;margin-top:3px;padding:6px;border:1px solid #b8d0e0;border-radius:5px;font:inherit;resize:vertical}
@@ -1057,9 +1058,29 @@ html.guest-dashboard :is(#openCosts,.costing-report-links,#monthlyCosts,#combine
 }
 @keyframes monthly-breakdown-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:680px){.monthly-cost-breakdown dl{flex-basis:100%}}
+html :is(.dashboard-header .job-header-actions,#costCircuit,#costSettings) :is(button,select,.costing-report-links a),
+html .dashboard-header .filters :is(button,select,input[type="month"]){
+  box-shadow:inset 0 1px 0 #ffffff40,inset 0 -1px 0 #102b4530,0 3px 0 #102b4560,0 4px 6px #102b4526;
+}
+html :is(.dashboard-header .job-header-actions,#costCircuit,#costSettings) :is(button,.costing-report-links a):not(.circuit-picker-options button),
+html .dashboard-header .filters button{
+  background-image:linear-gradient(180deg,#ffffff20,transparent 48%,#102b450b);
+}
+html :is(.dashboard-header .job-header-actions,#costCircuit,#costSettings) :is(button,select,.costing-report-links a):not(:disabled):is(:active,[aria-pressed="true"],[aria-expanded="true"],[aria-current="page"]),
+html .dashboard-header .filters :is(button,select,input[type="month"]):not(:disabled):active{
+  transform:translateY(1px);
+  box-shadow:inset 0 2px 4px #102b4559,0 1px 0 #102b4540;
+}
+html #costCircuit .circuit-picker-options button{transform:none;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+  html :is(.dashboard-header .job-header-actions,#costCircuit,#costSettings) :is(button,select,.costing-report-links a),
+  html .dashboard-header .filters :is(button,select,input[type="month"]){
+    transition:box-shadow .14s ease,transform .14s ease;
+  }
+}
 </style>
 <header class="dashboard-header"><div class="job-header-actions"><div class="header-scope"><label><span>Customer</span><select id="customer"></select></label>
-<label><span>Job</span><select id="job"></select></label></div><div class="costing-report-links"><button id="openCosts" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h2m4 0h2m-8 4h2m4 0h2"/></svg>Job Costing</button><a class="labour-report-link" href="./labour-report-next.html">Labour Operations</a><a class="circuit-view-link" href="./index.html?view=circuit">Cost Circuit</a></div><p id="payrollSession" role="status"></p><button id="payrollSignIn" type="button">Management Login</button><button id="payrollSignOut" type="button" hidden>Sign out</button></div><div class="dashboard-title"><img class="gtl-header-logo" src="./logo-header.png?v=golden-cost-logo" width="512" height="460" alt="GTL Job Costing"><div><p class="dashboard-brand">Global Transportation and PVT LTD</p><h1>Warehouse Operations &amp; Job Costing</h1><small>Vehicle turnaround, crew hours and job costs</small></div></div>
+<label><span>Job</span><select id="job"></select></label></div><div class="costing-report-links"><button id="openCosts" type="button" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8m-8 4h2m4 0h2m-8 4h2m4 0h2"/></svg>Job Costing</button><a class="labour-report-link" href="./labour-report.html">Labour Operations</a><a class="circuit-view-link" href="./index.html?view=circuit">Cost Circuit</a></div><p id="payrollSession" role="status"></p><button id="payrollSignIn" type="button">Management Login</button><button id="payrollSignOut" type="button" hidden>Sign out</button></div><div class="dashboard-title"><img class="gtl-header-logo" src="./logo-header.png?v=golden-cost-logo" width="512" height="460" alt="GTL Job Costing"><div><p class="dashboard-brand">Global Transportation and PVT LTD</p><h1>Warehouse Operations &amp; Job Costing</h1><small>Vehicle turnaround, crew hours and job costs</small></div></div>
 <section class="panel filters" aria-label="Dashboard filters">
 <label>Month<input id="monthFilter" type="month"></label>
 <label>Week<select id="week"></select></label>
@@ -1851,36 +1872,60 @@ function jobOperationCosts(job,visit,rows,direction,vehicleOnly,allVehicleTypes)
 }
 const circuitLabourMonths = new Map();
 let circuitLabourOwner;
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin || event.source!==manpowerFrame.contentWindow ||
+    event.data?.type!=='gtl-manpower-rates-saved') return;
+  circuitLabourMonths.delete(event.data.month);
+  document.dispatchEvent(new Event('dashboard-cost-review-update'));
+});
+async function readCircuitAgencyRates(month){
+  const table=payrollClient.from('gtl_labour_agency_rates');
+  const columns='agent,vehicle_type,direction,amount';
+  let result=await table.select(columns+',department,customer').eq('month',month);
+  if(['42703','PGRST204'].includes(result.error?.code)) result=await table.select(columns).eq('month',month);
+  if(result.error) return null;
+  return new Map((result.data??[]).map(row=>[labourAgencyRateKey({...row,vehicleType:labourVehicleCategory(row.vehicle_type)}),Number(row.amount)]));
+}
 function circuitLabourCosts(start,end){
   const owner = payrollUser?.id;
   if(circuitLabourOwner!==owner){
     circuitLabourMonths.clear();
     circuitLabourOwner=owner;
   }
-  if(!owner || !payrollClient) return {lines:[],note:'Sign in to view Labour Report costs.'};
-  const totals = new Map();
-  let pending=false, missing=false;
+  if(!owner || !payrollClient) return {lines:[],manpower:[],note:'Sign in to view Labour Report costs.'};
+  const totals = new Map(), manpower = new Map();
+  let pending=false, missing=false, ratesUnavailable=false, unrated=0;
   for(let month=start.slice(0,7);month<=end.slice(0,7);month=addDays(monthBounds(month).periodEnd,1).slice(0,7)){
     let item=circuitLabourMonths.get(month);
     if(!item){
       item={pending:true};
       circuitLabourMonths.set(month,item);
-      void Promise.all([
+      void Promise.allSettled([
         payrollClient.from('gtl_labour_months').select('operations').eq('month',month).maybeSingle(),
-        payrollClient.rpc('gtl_monthly_payroll',{payroll_month:month,epfs:[]})
-      ]).then(([upload,payroll])=>{
-        if(upload.error || payroll.error || !upload.data || !payroll.data?.records?.length) return;
-        item.operations=upload.data.operations;
-        item.payroll=payroll.data;
-      }).catch(()=>{}).finally(()=>{
+        payrollClient.rpc('gtl_monthly_payroll',{payroll_month:month,epfs:[]}),
+        readCircuitAgencyRates(month)
+      ]).then(([upload,payroll,agencyRates])=>{
+        item.operations=upload.value?.error?null:upload.value?.data?.operations;
+        item.payroll=payroll.value?.error?null:payroll.value?.data;
+        item.rates=agencyRates.value;
+      }).finally(()=>{
         item.pending=false;
         if(circuitLabourMonths.get(month)===item && payrollUser?.id===owner)
           document.dispatchEvent(new Event('dashboard-cost-review-update'));
       });
     }
     if(item.pending){pending=true;continue;}
-    if(!item.operations || !item.payroll){missing=true;continue;}
+    if(!item.operations){missing=true;ratesUnavailable=true;continue;}
     const operations=item.operations.filter(row=>row.start.slice(0,10)>=start && row.start.slice(0,10)<=end);
+    if (!item.rates) ratesUnavailable=true;
+    else for(const row of operations){
+      if(!row.agent) continue;
+      const rate=resolveLabourAgencyRate(item.rates,{...row,vehicleType:labourVehicleCategory(row.vehicleType)});
+      if(!knownAmount(rate)){unrated++;continue;}
+      const label=row.direction==='loading'?'Loading':'Unloading';
+      manpower.set(label,(manpower.get(label)??0)+Math.round(rate*100));
+    }
+    if(!item.payroll?.records?.length){missing=true;continue;}
     for(const person of rankLabourEmployees(operations,operations,item.payroll)){
       for(const [label,field,hours] of [['Day','dayCost','day'],['Overtime','otCost','ot']]){
         if(!person[hours])continue;
@@ -1892,7 +1937,10 @@ function circuitLabourCosts(start,end){
   const note=pending?'Loading Labour Report costs…'
     :missing?(totals.size?'Labour Cost includes available payroll records across all customers.':'No Labour Report payroll costs available for this period.')
     :'Labour Cost covers all customers in the Labour Report.';
-  return {lines:[...totals].map(([label,cents])=>[label,cents/100]),note};
+  const toAmounts = values=>[...values].map(([label,cents])=>[label,cents/100]);
+  const rateNote = ratesUnavailable?'Some agency rate data is unavailable.':'';
+  const missingNote = unrated?unrated+' agency operation'+(unrated===1?'':'s')+' without a saved rate.':'';
+  return {lines:toAmounts(totals),manpower:toAmounts(manpower),note:[note,rateNote,missingNote].filter(Boolean).join(' ')};
 }
 function dashboardCostReview(start,end){
   const amounts = {};
@@ -1904,6 +1952,7 @@ function dashboardCostReview(start,end){
   };
   const labour=circuitLabourCosts(start,end);
   for(const [label,amount] of labour.lines) add('labour',label,amount);
+  for(const [label,amount] of labour.manpower) add('manpower',label,amount);
   const reviewCategories = {equipment:'equipment',consumables:'consumables',storage:'area',vas:'vas',thirdParty:'third-party'};
   const jobs = scopedJobs();
   for (const job of scopedCostJobs()) {
@@ -1937,7 +1986,7 @@ function dashboardCostReview(start,end){
     }
   }
   return {
-    context:['Labour: all customers',customer&&'Other costs: '+customer+' · '+jobCostScopeLabel(el('job').value)].filter(Boolean).join(' | '),
+    context:['Labour & Manpower: all customers',customer&&'Other costs: '+customer+' · '+jobCostScopeLabel(el('job').value)].filter(Boolean).join(' | '),
     labourNote:labour.note,
     lines:Object.fromEntries(Object.entries(amounts).map(([key,lines])=>[key,[...lines].map(([label,cents])=>[label,cents/100])]))
   };
@@ -4071,11 +4120,12 @@ if(window.isSecureContext && location.protocol!=='file:' && 'serviceWorker' in n
   navigator.serviceWorker.register('./sw.js').catch(console.warn);
 }
 </script>
-<script src="./monthly-cost-interactions.js"></script>
+<script src="./management-preview.js"></script>
+<script src="./labour-import.js"></script>
 <script>
 if('costCircuit' in document.documentElement.dataset){
   const labourModel=document.createElement('script');
-  labourModel.src='./labour-efficiency.js?v=labour-report-admin-release';
+  labourModel.src='./labour-efficiency.js?v=agency-rate-resolver';
   labourModel.addEventListener('load',()=>{
     const circuitScript=document.createElement('script');
     circuitScript.src='./circuit-costs.js?v=circuit-period-menu';

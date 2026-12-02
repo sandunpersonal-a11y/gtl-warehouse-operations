@@ -3,8 +3,8 @@
 (() => {
   const draftHome = './index.html?view=circuit';
   const costs = [
-    {id:'labour',label:'Labour Cost',amount:231891.77,description:'GTL crew costs for recorded loading and unloading work.',lines:[['Loading',129485.30],['Unloading',102406.47]],href:'./labour-report-next.html?from=circuit'},
-    {id:'manpower',label:'Manpower Cost',amount:85000,description:'Agency labour charges by operation and vehicle type.',lines:[['Loading',32000],['Unloading',53000]],action:['Open manpower rates','./labour-report-next.html?from=circuit#ratePanel']},
+    {id:'labour',label:'Labour Cost',amount:231891.77,description:'GTL crew costs for recorded loading and unloading work.',lines:[['Loading',129485.30],['Unloading',102406.47]],href:'./labour-report.html?from=circuit'},
+    {id:'manpower',label:'Manpower Cost',amount:85000,description:'Agency labour charges by operation and vehicle type.',lines:[['Loading',32000],['Unloading',53000]],action:['Open manpower rates','./labour-report.html?from=circuit#ratePanel']},
     {id:'area',label:'Area Cost',amount:750000,description:'Storage and operating area charged at the applicable job rates.',lines:[['Loading area',0],['Unloading area',750000]]},
     {id:'equipment',label:'Equipment',amount:28000,description:'Equipment and handling charges for the selected job.',lines:[['Forklift',18000],['Reach truck',10000]]},
     {id:'consumables',label:'Consumables',amount:12000,description:'Materials used during warehouse operations.',lines:[['Packaging',7200],['Pallets and labels',4800]]},

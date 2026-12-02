@@ -1,129 +1,584 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Labour Productivity Report · GTL</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Labour Operations | GTL</title>
+<link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./circuit-dashboard.css">
+<script>
+if(new URLSearchParams(location.search).get('from')==='circuit'&&!location.hash) document.documentElement.dataset.circuitArrival='';
+</script>
+
 <style>
-:root{font:15px Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#17283b;background:#edf3f9}
-*{box-sizing:border-box}
-body{margin:0}
-.report-header{
-  isolation:isolate;position:relative;overflow:hidden;display:flex;flex-wrap:wrap;
-  align-items:center;justify-content:space-between;gap:12px;
-  padding:16px clamp(14px,3vw,44px);color:#fff;border-bottom:3px solid #26aaa8;
-  background:linear-gradient(112deg,#102a43,#173e60 75%,#086670);
-  box-shadow:0 3px 12px #0c223e26;
+:root{font:13px/1.35 Calibri,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;color:#142844;background:#edf3f8}*{box-sizing:border-box}body{margin:0}
+header{background:#142844;color:#fff;border-bottom:4px solid #24b4a4}header>div,main{width:100%;min-width:0;margin:0}
+header>div{padding:12px clamp(12px,2vw,26px) 16px}
+main{padding-block:11px 8px;padding-inline:clamp(8px,2vw,32px)}
+header>div{display:flex;align-items:center;justify-content:space-between;gap:12px}header a{color:#fff}h1,h2,p{margin:0}h1{font-size:1.35rem}h2{font-size:1rem}
+[hidden]{display:none!important}main{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}.panel,.metric{background:#fff;border:1px solid #cfdeeb;border-radius:8px;padding:9px 12px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.metric strong{display:block;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.controls>*{min-width:0;max-width:100%}.controls input{min-width:0}.controls{display:flex;align-items:end;flex-wrap:wrap;gap:6px;margin:6px 0}label{display:grid;gap:3px;font-weight:700}
+input,select,button{font:inherit;font-size:12px;line-height:16px;min-height:28px;color:inherit;padding:4px 7px;border:1px solid #a6bbcf;border-radius:6px;background:#fff;max-width:100%}
+button,header a{font-size:11px;font-weight:700;line-height:15px}
+button{-webkit-appearance:none;appearance:none;min-height:28px;padding:3px 7px}
+header a{display:inline-flex;align-items:center;min-height:28px;padding:4px 8px;border:1px solid #b6d5ef;border-radius:6px;background:#e9f3fd;color:#15416b;text-decoration:none}
+#operationsHeader .operations-brand{display:flex;align-items:center;gap:9px;min-width:0}
+#operationsHeader .operations-brand img{width:clamp(38px,5vw,52px);height:auto;flex:none}
+#operationsHeader .operations-back{background:#155b50;border-color:#44897e;color:#fff}
+.operations-path{display:grid;gap:3px;min-width:0}
+.operations-step{display:flex;align-items:center;gap:5px;margin-inline-start:clamp(1rem,4vw,3.75rem);color:#a7d9dc}
+#operationsIdleStep{margin-inline-start:clamp(1.75rem,6vw,5.25rem)}
+#operationsIdleStep [aria-current="page"]{color:#f1e7ff;font-size:.85rem;font-weight:700}
+#operationsHeader :is(#backToOperations,#showEfficiency){min-height:0;margin:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit}
+#operationsHeader #showEfficiency{color:#e8f6fa;font-size:.88rem;font-weight:700}
+#operationsHeader :is(#backToOperations,#showEfficiency):hover{text-decoration:underline;text-underline-offset:3px}
+.operations-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-inline-start:auto;flex:none}
+#operationsHeader .operations-actions :is(a,button){min-height:34px;padding:6px 11px;font-size:.84rem;white-space:nowrap}
+.efficiency-actions{display:flex;justify-content:flex-end;margin:0 0 8px}
+.efficiency-actions #toggleIdleHours{min-height:34px;padding:6px 11px;font-size:.84rem;background:#674396;border-color:#a889d1;color:#fff}
+.efficiency-actions #toggleIdleHours:hover,.efficiency-actions #toggleIdleHours[aria-current="page"]{background:#563f87}
+@media(max-width:560px){
+  #operationsHeader>div{flex-wrap:wrap}
+  .operations-actions{width:100%}
 }
-.report-header::before{
-  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
-  background:linear-gradient(105deg,transparent 20%,#72c9ed16 50%,transparent 80%);
-  animation:header-light 4.2s linear infinite;
+#operationsHeader .operations-back:hover{background:#1d6e60}
+#openEfficiency{min-height:34px;padding:5px 11px;font-size:.9rem}
+input[type="file"]::file-selector-button{font:inherit;font-size:.8rem;font-weight:700;padding:4px 8px;border:1px solid #b6d5ef;border-radius:4px;background:#e9f3fd;color:#15416b;cursor:pointer}
+
+:focus-visible{outline:3px solid #218482;outline-offset:2px}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}.primary{background:#142844;color:#fff}.muted{color:#52677b}
+.scroll{max-width:100%;overflow:auto;margin-top:10px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{padding:7px 9px;border-bottom:1px solid #dde8f2;text-align:left}th{background:#edf4f9}tr:nth-child(even) td{background:#f7fafd}
+dialog{width:min(510px,calc(100vw - 26px));max-height:88vh;overflow:auto;border:1px solid #a6bbcf;border-radius:12px;color:#142844}dialog::backdrop{background:#101f35a0}
+dialog form{float:right}dl{display:grid;grid-template-columns:auto 1fr;gap:7px 13px}dd{margin:0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:reveal .2s ease-out both}@keyframes reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}.metric{border-top:3px solid #188c88}.metric span{display:block;margin-top:2px;color:#52677b;font-size:.84rem}
+.metrics .metric{padding:4px 5px;text-align:left;min-width:0}
+.metrics:has(.metric-total){grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.55fr);align-items:stretch;row-gap:4px}
+@media(max-width:800px){
+  .metrics:has(.metric-total){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metrics :is(.metric-total,#combinedCostShare){grid-column:1/-1}
 }
-@keyframes header-light{0%{transform:translateX(-100%)}95.24%,100%{transform:translateX(100%)}}
-@media(prefers-reduced-motion:reduce){.report-header::before{animation:none;opacity:0}}
-h1{margin:0;font-size:clamp(1.25rem,2.1vw,1.65rem);line-height:1.2}
-.back{
-  display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;background:#eaf4ff;
-  color:#173e60;border:1px solid #a3bfd6;border-radius:6px;font-weight:700;text-decoration:none;
-  box-shadow:0 2px 0 #0c223e50;
+@media(max-width:480px){.metrics:has(.metric-total){grid-template-columns:minmax(0,1fr)}}
+.metric-loading{border-top-color:#317aa6;background:#edf5ff}
+.metric-unloading{border-top-color:#208879;background:#eaf7f4}
+.metric-total{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:stretch;border-top-color:#31587c;background:#f2f7fc;color:#142844}
+.metric:has(.metric-labour-cost){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:5px}
+.metric :is(.metric-vehicles,.metric-labour-cost,.metric-total-cell){min-width:0;overflow:hidden;border:1px solid #c1d8ea;border-radius:5px;background:#fff;color:#143e5c}
+.metric :is(.metric-labour-cost,.metric-total-cell:first-child){background:#e0edf8}
+.metric.metric-unloading .metric-labour-cost,.metric .metric-total-cell:nth-child(2){background:#e1f0ed;border-color:#c2dcd6;color:#114d45}
+.metric .metric-total-cell:nth-child(3){background:#142844;border-color:#142844;color:#fff}
+.metric-card-label{display:flex;align-items:center;min-height:2.65em;padding:2px 6px;background:#142844;color:#fff;font-size:.81rem;font-weight:700;line-height:1.15}
+.metric :is(.metric-labour-cost,.metric-total-cell){container-type:inline-size}
+.metric-unloading .metric-labour-cost .metric-card-label{background:#155b50}
+.metric .metric-total-cell:nth-child(3) .metric-card-label{background:transparent}
+.metric :is(.metric-vehicles,.metric-labour-cost,.metric-total-cell)>strong{padding:2px 6px;line-height:1.2;white-space:nowrap}
+.metric :is(.metric-labour-cost,.metric-total-cell)>strong{font-size:clamp(.72rem,1.25vw,1.2rem)}
+@supports (font-size:1cqi){
+  .metric :is(.metric-labour-cost,.metric-total-cell)>strong{font-size:min(1.2rem,9.1cqi)}
 }
-.back:hover{background:white}
-main{padding:16px clamp(12px,2.5vw,36px) 24px}
-#status{margin:0 0 10px;color:#435b72}
-#status:empty{display:none}
-section{background:white;border:1px solid #cdddeb;border-radius:8px;margin-bottom:14px;padding:12px 14px;min-width:0}
-h2{font-size:1rem;margin:0 0 8px;color:#163957}
-.filters,.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.filters label{display:grid;gap:4px;min-width:0;font-weight:700;color:#36536d}
-input,select,button{font:inherit;min-height:36px;padding:6px 9px;border:1px solid #a4b6cd;border-radius:6px;background:white;color:#142844;min-width:0}
-button{cursor:pointer;background:#174d83;color:white;font-weight:700}
-button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:2px solid #2589bf;outline-offset:2px}
-.metrics{grid-template-columns:repeat(4,minmax(0,1fr));padding:0;border:0;background:none}
-.metrics>div{background:#f7faff;border:1px solid #cdddeb;border-top:3px solid #306b98;padding:8px 10px;border-radius:6px;color:#385571}
-.metrics>div:nth-child(1){border-top-color:#087B83}.metrics>div:nth-child(2){border-top-color:#D19B50}
-.metrics>div:last-child{background:#102a44;border-color:#102a44;color:#e8f3fa}
-.metrics strong{display:block;margin-top:3px;font-size:1.08rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#142844}
-.metrics>div:last-child strong{color:white}
-.scroll{overflow:auto;max-height:65vh;border:1px solid #d5e1eb;border-radius:5px}
-table{border-collapse:separate;border-spacing:0;width:100%;font-size:.87rem;font-variant-numeric:tabular-nums;white-space:nowrap}
-th,td{padding:7px 9px;text-align:right;border-bottom:1px solid #e0e8f1}
-th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
-thead{position:sticky;top:0;background:#184c82;color:white;z-index:1}
-tbody tr:nth-child(even){background:#f4f8fb}
-tbody tr:hover{background:#e9f3fa}
-tfoot{position:sticky;bottom:0;background:#e2eef8;font-weight:700}
-.day{color:#086670}.ot{color:#8a500e}
-.chart-row{display:grid;grid-template-columns:84px minmax(0,1fr) 105px;gap:10px;align-items:center;margin:7px 0;font-variant-numeric:tabular-nums}
-.chart-row small{text-align:right}
-.track{display:flex;background:#edf2f7;height:10px;border-radius:4px;overflow:hidden}
-.worked{background:#087B83}.idle{background:#6985a6}
-small{color:#52647b}
-.report-note{margin:0 0 9px;line-height:1.35}
-footer{display:flex;justify-content:flex-end;margin-top:12px}
-.report-loading>section:not(.filters){visibility:hidden}[hidden]{display:none!important}
-@media(max-width:600px){
-  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .filters label:last-child{grid-column:1/-1}
+.metric .metric-vehicles>span{margin:0;padding:0 6px 2px}
+#combinedCostCoverage{margin:-3px 0 0;padding:0 5px;font-size:.75rem;color:#52677b}
+#combinedCostCoverage:empty{display:none}
+.metric-total-group{display:contents}
+@media(min-width:801px){#combinedCostShare{grid-column:3}}
+#combinedCostShare{--labour-color:#7861a9;--manpower-color:#208879;padding:3px 5px 0}
+.combined-cost-legend{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:3px 12px}
+.combined-cost-legend span{color:#344e65;font-size:.76rem;font-weight:700}
+.combined-cost-legend span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:4px;background:var(--labour-color)}
+.combined-cost-legend span+span::before{background:var(--manpower-color)}
+
+.direction-reports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:720px){.direction-reports{grid-template-columns:minmax(0,1fr)}}
+.direction-report{--direction:#317aa6;min-width:0;padding:0;overflow:hidden}
+.unloading-report{--direction:#208879}
+.direction-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 12px;background:#142844;color:#fff;padding:6px 12px;border-inline-start:4px solid var(--direction)}
+.direction-heading :is(h2,h3){margin:0;font-size:1rem;line-height:1.25}
+.direction-heading p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.78rem;color:#e0edf8;font-variant-numeric:tabular-nums}
+.direction-heading p strong{color:#fff}
+.direction-heading p span{white-space:nowrap}
+.direction-heading p span:first-of-type{background:#28445e;border-radius:4px;padding:1px 5px;color:#fff}
+.direction-body{padding:9px 12px 12px}
+.direction-report h3{font-size:.88rem;margin:0 0 6px}
+.direction-chart-heading,.direction-chart-row{display:grid;grid-template-columns:7.25rem 5.75rem minmax(0,1fr);align-items:center;gap:8px;padding-inline:8px}
+.direction-chart-heading{padding-block:4px}
+.direction-chart-heading span{justify-self:start;padding:2px 5px;border:1px solid #c1d5e7;border-radius:4px;background:#e5eff8;color:#193e5d;font-size:.72rem;font-weight:750;line-height:1.2;white-space:nowrap}
+.direction-chart-heading span:nth-child(2){justify-self:center}
+@media(max-width:420px){.direction-chart-heading span{padding-inline:3px}}
+.direction-chart-row{margin:4px 0;padding-block:4px;border-radius:5px;background:#f5f8fb}
+.direction-chart-row>span{font-size:.82rem;font-weight:700;white-space:nowrap}
+.direction-vehicle-count{justify-self:center;min-width:3ch;text-align:center;padding:0 5px;border-radius:4px;background:#e0ebf7;color:#193e5d;font-variant-numeric:tabular-nums}
+.hour-track{display:grid;grid-template-columns:minmax(0,1fr) 6rem;align-items:center;min-width:0;gap:6px}
+.hour-track-meter{min-width:0;height:10px}
+.hour-fill{display:block;height:100%;width:calc(100% * var(--share));border-radius:4px;transform-origin:left;background:var(--vehicle-color,var(--direction))}
+.direction-chart-row .direction-average-time{display:grid;grid-template-columns:3ch minmax(0,1fr);align-items:center;gap:3px;color:#142844;font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.direction-average-time span:first-child{font-size:.68rem;color:#52677b}
+.direction-average-time span:last-child{text-align:right}
+@media(prefers-reduced-motion:no-preference){.hour-fill{animation:grow .42s ease-out both}@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}}
+.section-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}.section-head form,#photoForm{float:none}
+.employee{text-align:center}.employee dl{text-align:left;text-align:start}
+.efficiency{display:block;min-height:100vh;background:#f0f5f8;padding:clamp(12px,2vw,24px)}
+.efficiency .section-head{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #cedce8}
+#efficiencyStatus{margin:6px 0 12px}
+#efficiencyStatus:empty{display:none}
+.idle-summary{margin-bottom:14px}
+.idle-summary .muted{margin:3px 0 10px}
+.idle-summary-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,250px);align-items:start;gap:12px 18px}
+.idle-adjustments{display:grid;gap:7px;padding:9px 10px;border:1px solid #ddd2ed;border-radius:7px;background:#f7f3fb}
+.idle-adjustments h3{margin:0;color:#563f87;font-size:.87rem}
+.idle-adjustments label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.77rem}
+.idle-adjustments input{width:5.5rem}
+.idle-adjustments button{justify-self:end;background:#563f87;border-color:#563f87;color:#fff}
+@media(max-width:720px){.idle-summary-layout{grid-template-columns:1fr}}
+.idle-chart{display:grid;gap:8px}
+.idle-chart-row{display:grid;grid-template-columns:minmax(83px,115px) minmax(0,1fr) minmax(65px,max-content);align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.idle-meter{display:block;width:100%;height:7px;border-radius:8px;background:#ece7f5;overflow:hidden}
+.idle-meter>span{display:block;height:100%;border-radius:inherit;background:#7751ad}
+.idle-chart-row .idle-meter{height:12px}
+.idle-value{color:#563f87;font-weight:750;font-variant-numeric:tabular-nums}
+.efficiency-card .idle-value{font-size:.72rem}
+.labour-trends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:900px){.labour-trends{grid-template-columns:minmax(0,1fr)}}
+.labour-trend{min-width:0;margin:0;padding:16px clamp(12px,2vw,24px);background:#fff;border:1px solid #cedce8;border-radius:12px}
+.labour-trend .section-head{margin:0 0 12px;padding:0;border:0}
+.labour-trend h2{margin:0;color:#15304c;font-size:1.18rem}
+.trend-metrics{display:inline-flex;gap:3px;padding:3px;border:1px solid #d9e5ed;border-radius:8px;background:#f0f5f9}
+.trend-metrics button{min-width:49px;margin:0;padding:5px 10px;border:0;border-radius:5px;background:transparent;color:#344e65;font-weight:700;box-shadow:none}
+.trend-metrics button[aria-pressed="true"]{background:#15304c;color:#fff}
+.trend-metrics button:focus-visible{outline:2px solid #317aa6;outline-offset:1px}
+.labour-trend-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.labour-trend-series{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 9px;padding:7px 10px;border:1px solid #e2ebf2;border-radius:7px;background:#f7fafc;color:#344e65;font-size:.76rem}
+.labour-trend-series span::before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--series-color)}
+.labour-trend-series strong{color:#15304c;font-size:.9rem;font-variant-numeric:tabular-nums}
+.labour-trend-chart{overflow-x:auto}
+.labour-trend svg{display:block;width:100%;min-width:390px;max-height:275px}
+.labour-trend svg text{fill:#486076;font-size:12px;font-variant-numeric:tabular-nums}
+.labour-trend svg circle{cursor:pointer;outline:none}
+.labour-trend svg circle:is(:hover,:focus-visible,[data-selected]){stroke:#142844;stroke-width:2.5}
+.labour-trend-detail{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;min-height:34px;margin:6px 0 0;padding:6px 9px;border-radius:6px;background:#f0f5f9;color:#344e65;font-size:.76rem}
+.labour-trend-detail strong{color:#15304c}
+@media(max-width:460px){.labour-trend-series{padding:5px;display:grid;align-content:start}}
+.efficiency-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.efficiency-group{min-width:0;border:1px solid #cedce8;border-radius:12px;background:#fff;overflow:hidden}
+.efficiency-role-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;padding:7px 10px;background:#15304c;color:#fff}
+.efficiency-group h3{margin:0;display:flex;align-items:center;gap:6px;font-size:.93rem;color:inherit}
+.efficiency-group h3 span{padding:2px 8px;border-radius:20px;background:#34546e;font-size:.75rem}
+.efficiency-role-bar input[type="search"]{width:clamp(82px,10vw,124px);min-width:0;min-height:27px;margin:0;padding:3px 7px;border:1px solid #60939f;border-radius:5px;background:#204560;color:#fff;font-size:.75rem;color-scheme:dark}
+.efficiency-role-bar input::placeholder{color:#d9eaf2}
+.efficiency-role-bar input[type="search"]:focus{outline:none;box-shadow:none}
+.efficiency-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(107px,1fr));align-content:start;gap:8px;padding:8px}
+.efficiency-tiles p{grid-column:1/-1;margin:6px;color:#52677b;font-size:.8rem}
+button.efficiency-card{position:relative;min-width:0;display:grid;justify-items:center;align-content:start;gap:4px;padding:11px 6px 7px;border:1px solid #d6e2eb;border-radius:9px;background:#fff;color:#142844;text-align:center;line-height:1.18}
+.efficiency-card:hover,.efficiency-card:focus-visible{background:#f4f8fb;border-color:#7895ab}
+.efficiency-rank{position:absolute;inset:6px auto auto 6px;min-width:19px;padding:2px 4px;border-radius:4px;background:#eaf0f6;color:#36516a;font-size:.65rem;font-weight:700;font-variant-numeric:tabular-nums}
+@property --ring-reveal{syntax:"<percentage>";inherits:false;initial-value:100%}
+.efficiency,.employee{--day-color:#087B83;--ot-color:#D19B50;--idle-color:#7751ad}
+.efficiency-avatar,.portrait-ring{
+  --ring-track:#ccdce7;
+  position:relative;isolation:isolate;
+  box-shadow:0 0 0 1px #22496924;
+}
+.efficiency-avatar,.portrait-ring{background:var(--ring-track)}
+.efficiency-avatar{--rim-width:9px;width:56px;height:56px;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center}
+.efficiency-avatar>img,.efficiency-avatar>.default-portrait{width:100%;height:100%;min-height:0;grid-area:1/1;border-radius:50%;object-fit:cover}
+.default-portrait{display:block;position:relative;overflow:hidden;border-radius:50%;background:#e7edf3}
+.default-portrait::before,.default-portrait::after{content:'';position:absolute;left:50%;transform:translateX(-50%);background:#657c90}
+.default-portrait::before{top:21%;width:28%;height:28%;border-radius:50%}
+.default-portrait::after{top:55%;width:56%;height:33%;border-radius:50% 50% 17% 17%}
+.efficiency-avatar > .ring-percent,.portrait-ring > .ring-percent{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.ring-percent .day-arc{stroke:var(--day-color)}
+.ring-percent .ot-arc{stroke:var(--ot-color)}
+.ring-percent .idle-arc{stroke:var(--idle-color)}
+.idle-ring-legend{display:flex;gap:12px;margin:8px 0 0;font-size:.75rem}
+.idle-ring-legend .idle-value::before{content:"";display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:var(--idle-color)}
+.ring-percent text{fill:#fff;stroke:#000;stroke-width:2;stroke-linejoin:round;paint-order:stroke fill;font-weight:800;font-variant-numeric:tabular-nums}
+.efficiency-name{width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.73rem}
+.efficiency-epf{font-size:.66rem;color:#52677b}
+.efficiency-hours{display:grid;grid-template-columns:auto auto;gap:2px 4px;font-size:.66rem;text-align:left;font-variant-numeric:tabular-nums}
+.efficiency-total{width:100%;margin-top:2px;padding-top:5px;border-top:1px solid #e4ecf2;color:#142844;font-weight:700;font-size:.72rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.efficiency-day,.efficiency-ot{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#344e65}
+.efficiency-day::before,.efficiency-ot::before{content:'';width:6px;height:6px;flex:0 0 auto;border-radius:50%}
+.efficiency-day::before{background:var(--day-color)}
+.efficiency-ot::before{background:var(--ot-color)}
+.profile-hours .efficiency-day,.profile-hours .efficiency-ot{padding:4px 9px;border:1px solid #dce6ee;border-radius:6px;background:#f7fafc}
+@media(max-width:660px){.efficiency-groups{grid-template-columns:1fr}}
+.portrait-ring{--rim-width:12px;margin:16px auto 5px;width:120px;aspect-ratio:1;padding:var(--rim-width);border-radius:50%;display:grid;place-items:center;position:relative;isolation:isolate;background:var(--ring-track);color:#fff}
+.portrait-ring img,.portrait-ring .default-portrait{border-radius:50%;width:100%;height:100%;object-fit:cover;}
+.employee h3{margin:4px 0}
+@media(prefers-reduced-motion:no-preference){
+  .efficiency:not([hidden]) .efficiency-group{animation:efficiency-enter .24s ease-out both}
+  .efficiency:not([hidden]) .efficiency-group:nth-child(2){animation-delay:35ms}
+  .efficiency:not([hidden]) .efficiency-group:nth-child(3){animation-delay:70ms}
+  .employee[open] .ring-percent{mask-image:conic-gradient(#000 0 var(--ring-reveal),transparent 0);animation:fill-hours .55s ease-out both}
+  .efficiency:not([hidden]) .efficiency-avatar:has(>.ring-percent)::after{
+    content:"";position:absolute;inset:0;z-index:2;border-radius:50%;pointer-events:none;
+    background:conic-gradient(transparent 0 300deg,#ffffff50 345deg,transparent 360deg);
+    mask-image:radial-gradient(circle closest-side,transparent calc(100% - var(--rim-width)),#000 calc(100% - var(--rim-width) + 1px));
+    opacity:0;animation:crew-ring-light 1.1s linear .25s;
+  }
+  @keyframes crew-ring-light{
+    from{transform:rotate(0);opacity:0}
+    15%,85%{opacity:.65}
+    to{transform:rotate(1turn);opacity:0}
+  }
+  @keyframes efficiency-enter{from{transform:translateY(5px)}to{transform:none}}
+  @keyframes fill-hours{from{--ring-reveal:0%}to{--ring-reveal:100%}}
+}
+.profile-hours{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 14px;font-size:.85rem;font-weight:700}
+
+.report-controls{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:8px 14px;margin:7px 0}
+.report-period{display:grid;justify-items:start;gap:5px}
+#reportFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr);gap:7px;margin:0;align-items:end}
+#reportFilters :is(input,select){width:100%;min-width:0}
+@media(max-width:680px){.report-controls{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:430px){#reportFilters{grid-template-columns:repeat(2,minmax(0,1fr))}#reportFilters .customer-context{grid-column:1/-1}}
+.customer-context{display:grid;gap:3px;min-width:0;flex:1}
+.customer-context select{width:100%;min-width:0;min-height:28px}
+.department-summary{border-inline-start:4px solid #188c88}
+.department-summary p{margin-top:6px}
+#departmentReport{width:min(640px,calc(100vw - 26px))}
+.department-narrative{display:grid;gap:10px;margin:14px 0}
+#departmentVoiceStatus{margin-top:6px}
+@media(max-width:420px){.panel{padding:11px}.direction-report{padding:0}.direction-body{padding:10px}.direction-chart-heading,.direction-chart-row{gap:4px;padding-inline:4px;grid-template-columns:6.5rem 4.4rem minmax(0,1fr)}.direction-chart-row>span{font-size:.75rem}.hour-track{grid-template-columns:minmax(0,1fr) 5rem;gap:3px}.direction-chart-row .direction-average-time{font-size:.72rem}}
+/* Match the main dashboard dropdowns. */
+main select option{background:#f5f9fd;color:#142844}
+main select option:checked{background:#dceaff;color:#142844}
+@supports (appearance:base-select) and selector(::picker(select)){
+  main select,main select::picker(select){appearance:base-select}
+  main select::picker(select){
+    margin-block:4px;padding:4px;border:1px solid #93b0ca;border-radius:9px;
+    background:#f5f9fd;color:#142844;box-shadow:0 8px 22px #14284430;
+    max-block-size:min(22rem,60vh);overflow:auto;
+  }
+  main select option{padding:8px 11px;border-radius:5px}
+  main select option:checked{font-weight:700}
+  main select option:is(:hover,:focus-visible){background:#183956;color:#fff}
+  main select option:focus-visible{outline:2px solid #64c6db;outline-offset:-2px}
+}
+.month-picker{padding:0;border:0;margin:0;min-width:0}
+.month-picker legend{padding:0;margin-bottom:3px;font-weight:700}
+.month-picker>div{display:flex;align-items:center;gap:5px}
+.month-picker select{max-width:12rem}
+.month-picker input{width:5.2rem;min-width:0}
+#rateForm{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.05fr) minmax(0,1.1fr) minmax(0,.7fr) max-content;gap:6px}
+#rateForm :is(select,input){width:100%;min-width:0}
+@media(max-width:680px){#rateForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#crewPayrollStatus{margin:4px 0 8px}
+.employee-cost-table{margin-top:0}
+.employee-cost-table table{table-layout:fixed;white-space:normal}
+.employee-cost-table :is(th,td){padding:6px 4px;font-size:clamp(9px,.8vw,11px);line-height:1.25;overflow-wrap:anywhere}
+.employee-cost-table :is(th,td):not(:first-child){text-align:left;font-variant-numeric:tabular-nums}
+.employee-cost-table :is(th,td):first-child{text-align:left;font-weight:700}
+.employee-cost-table tbody td,.employee-cost-table tfoot td{white-space:nowrap;overflow-wrap:normal}
+.employee-cost-table :is(th,td):is(:nth-child(3),:nth-child(6),:last-child){border-inline-start:1px solid #cfdeeb}
+.employee-cost-table tbody :is(th,td):last-child{font-weight:700;background:#edf4f9}
+.employee-cost-table thead th:nth-child(1){width:15%}
+.employee-cost-table thead th:nth-child(2){width:7%}
+.employee-cost-table thead th:nth-child(n+3):nth-child(-n+5){width:11%}
+.employee-cost-table thead th:nth-child(n+6){width:15%}
+.employee-cost-table thead th:last-child{width:16%}
+.employee-cost-table tfoot{font-weight:700;background:#e6eff8}
+.employee-cost-table tfoot :is(th,td){white-space:nowrap;overflow-wrap:normal;vertical-align:middle;font-size:clamp(8px,.78vw,11px)}
+.employee-cost-table :is(tbody,tfoot) tr{height:28px}
+#workload,#ratePanel{scroll-margin-block-start:12px}
+#sharedStatus:empty{display:none}
+html[data-manpower-view] #operationsHeader,
+html[data-manpower-view] #operationsPage>:not(.report-filter-panel,#ratePanel,#manpowerBreakdown,#register),
+html[data-manpower-view] :is(#openEfficiency,#openPayrollIssues,#queryField){display:none!important}
+html[data-manpower-view] #reportFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-manpower-view] #ratePanel{scroll-margin:0}
+#manpowerReportTotal:empty{display:none}
+html[data-manpower-view] #operationsPage{min-width:0;padding:clamp(6px,1.4vw,18px)}
+html[data-manpower-view] .report-controls{grid-template-columns:minmax(0,190px) minmax(0,1fr)}
+html[data-manpower-view] #rateForm{grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));align-items:end}
+html[data-manpower-view] #rateForm button{width:100%}
+html[data-manpower-view] #register .scroll{margin-top:7px}
+html[data-manpower-view] #register table{white-space:normal}
+html[data-manpower-view] #register :is(td,th){overflow-wrap:anywhere}
+html[data-manpower-view] #register td:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+  html[data-manpower-view] .report-controls{grid-template-columns:minmax(0,1fr)}
+  html[data-manpower-view] #operationsPage :is(input,select){font-size:16px;min-height:40px}
+  html[data-manpower-view] #operationsPage button{min-height:40px}
+  html[data-manpower-view] #register table,html[data-manpower-view] #register tbody{display:block}
+  html[data-manpower-view] #register thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  html[data-manpower-view] #register tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:7px;padding:8px;border:1px solid #d6e3ed;border-radius:7px;background:#f8fbfd}
+  html[data-manpower-view] #register td{display:grid;align-content:start;gap:3px;padding:0;border:0;background:transparent}
+  html[data-manpower-view] #register td::before{content:attr(data-column);color:#52677b;font-size:.73rem;font-weight:700}
+  html[data-manpower-view] #register td button{justify-self:start}
+}
+@media(max-width:340px){
+  html[data-manpower-view] #reportFilters,html[data-manpower-view] #rateForm{grid-template-columns:minmax(0,1fr)}
 }
 
-.report-band{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#102943;color:white;padding:12px 16px;border-radius:8px;margin:14px 0 10px;border-left:4px solid #66aacf}
-.report-band h2{color:inherit;margin:0;font-size:1.05rem}
-.report-band time{background:#203c58;border:1px solid #41607a;border-radius:5px;padding:4px 8px;font-size:.83rem;white-space:nowrap}
-.filters{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:8px}
-.report-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:10px}
-.report-grid section{margin-bottom:0}
-#activity-performance{margin-top:10px}
-.report-pair th,.report-pair td{padding:7px 8px;white-space:normal}
-.report-pair th:nth-child(2),.report-pair td:nth-child(2){text-align:right}
-.report-pair thead{position:static}
-#trend .plot{display:block;width:100%;min-height:130px;max-height:210px}
-.legend{display:flex;gap:13px;flex-wrap:wrap;color:#52647b;margin-bottom:8px}
-.legend b{color:#087B83}.legend .ot{color:#8a500e}
-.activity-row{display:grid;grid-template-columns:88px minmax(0,1fr) 70px;gap:8px;align-items:center;margin:10px 0}
-.activity-row strong{text-align:right}.activity-row .worked{background:#087B83}.activity-row .overtime{background:#D19B50}
-.variance{display:flex;justify-content:space-between;border-bottom:1px solid #e0e8f1;padding:7px 0}
-.variance b{background:#edf3fa;border-radius:3px;padding:1px 8px}
-.metrics small{display:block;margin-top:3px}.metrics>div:last-child small{color:#cbdbe8}
-@media(max-width:720px){.report-grid{grid-template-columns:1fr}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:last-child{grid-column:auto}}
+.report-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#openPayrollIssues{min-height:34px;padding:5px 10px;background:#e9f3fd;color:#15416b;border-color:#b6d5ef;font-size:.86rem}
+#payrollIssuesDialog{width:min(1100px,calc(100vw - 24px))}
+#payrollIssuesDialog .scroll{max-height:min(50vh,510px)}
+#payrollIssuesDialog th{position:sticky;top:0}
+#payrollIssueStatus{margin-top:7px}
+.manpower-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px}
+.manpower-breakdown>*{min-width:0}
+#manpowerBreakdownTable{overflow:visible}
+#manpowerBreakdownTable table{table-layout:fixed;white-space:normal;width:100%}
+#manpowerBreakdownTable :is(th,td){padding:5px 4px;overflow-wrap:anywhere;font-size:clamp(.68rem,.8vw,.8rem)}
+#manpowerBreakdownTable th:first-child{width:18%}
+#manpowerBreakdownTable th:nth-child(n+2):nth-child(-n+4){width:8.5%}
+#manpowerBreakdownTable th:nth-child(n+5){width:18.8%}
+#manpowerBreakdownTable :is(th,td){text-align:center}
+#manpowerBreakdownTable td:nth-child(7){font-weight:700}
+.manpower-breakdown :is(h2,h3){margin:0;color:#153653;font-size:.88rem}
+.manpower-breakdown :is(#manpowerDefaultContext,#manpowerBreakdownStatus){font-size:.76rem;line-height:1.25}
+.manpower-breakdown .scroll{margin-top:6px}
+.manpower-defaults{padding:7px 8px;border:1px solid #c5dbe9;border-radius:7px;background:#edf5fb}
+.manpower-breakdown .manpower-defaults h3{font-size:.94rem}
+.manpower-defaults #manpowerDefaultContext{font-size:.8rem}
+.manpower-breakdown td:nth-child(n+3){font-variant-numeric:tabular-nums}
+.manpower-agent-summary{margin-top:4px;border:1px solid #c5dbe9;border-radius:6px;background:#fff;overflow:hidden}
+.manpower-agent-summary summary{padding:3px 6px;font-size:.82rem;line-height:1.25;font-weight:700;cursor:pointer}
+.manpower-agent-summary .scroll{margin:0;overflow:visible}
+.manpower-agent-summary table{table-layout:fixed;white-space:normal}
+.manpower-agent-summary :is(th,td){padding:3px 4px;font-size:.8rem;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.manpower-agent-summary td{padding-block:5px;font-size:.83rem}
+.manpower-agent-summary td:last-child{font-weight:700}
+#manpowerBreakdownTable :is(th,td){padding-block:4px}
+.manpower-breakdown :is(#manpowerBreakdownTable,.manpower-agent-summary){border:1px solid #bed1e2;border-radius:7px}
+.manpower-breakdown thead th{background:#28536d;color:#fff;border-bottom-color:#32667f}
+.manpower-agent-summary summary{background:#216d75;color:#fff}
+#manpowerBreakdownTable thead th{font-size:.71rem;line-height:1.2}
+.manpower-breakdown tbody td:last-child{background:#d1e9e5;color:#15584f}
+.manpower-breakdown tbody tr:nth-child(odd){background:#eaf2f9}
+#manpowerBreakdownTable tfoot td{background:#28536d;color:#fff;font-weight:700}
+#manpowerBreakdownTable tfoot td:last-child{background:#216d75;color:#fff}
+#manpowerBreakdownTable tfoot td::before{color:#dceaf5}
+@media(max-width:540px){
+  #manpowerBreakdownTable :is(table,tbody,tfoot){display:block}
+  #manpowerBreakdownTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #manpowerBreakdownTable tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px;border-bottom:1px solid #c5dbe9}
+  #manpowerBreakdownTable td{min-width:0;border:0;background:transparent;font-size:.75rem}
+  #manpowerBreakdownTable td:first-child{grid-column:1/-1;font-weight:700}
+  #manpowerBreakdownTable td:not(:first-child)::before{content:attr(data-column);display:block;color:inherit;font-size:.69rem;font-weight:700}
+}
+@media(max-width:760px){.manpower-breakdown{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
-<header class="report-header">
-<h1>Labour Productivity Report</h1>
-<a class="back" href="./index.html"><span aria-hidden="true">←</span>&nbsp; Back to Dashboard</a>
+<header id="operationsHeader">
+  <div>
+    <div class="operations-brand">
+      <img src="./logo-header.png?v=golden-cost-logo" width="512" height="460" alt="GTL">
+      <div class="operations-path">
+        <h1><span id="operationsTitle">Labour Operations</span><button id="backToOperations" type="button" hidden>Labour Operations</button></h1>
+        <div id="operationsEfficiencyStep" class="operations-step" hidden><span aria-hidden="true">↳</span><button id="showEfficiency" type="button">Labour Efficiency</button></div>
+        <div id="operationsIdleStep" class="operations-step" hidden><span aria-hidden="true">↳</span><span aria-current="page">Idle Hours Analysis</span></div>
+      </div>
+    </div>
+    <div class="operations-actions">
+      <a class="operations-back" href="./index.html?view=circuit">← Back to Dashboard</a>
+    </div>
+  </div>
 </header>
-<main>
-<p id="status" role="status">Checking payroll access…</p>
-<div id="report" hidden>
-<section class="filters" aria-label="Report filters">
-<label>Month<input id="month" type="month" value="2026-10"></label>
-<label>Customer<select id="customer"></select></label>
-<label>Job<select id="job"></select></label>
-<label>Designation<select id="role"><option value="">All designations</option><option>Supervisor</option><option>Tally Clerk</option><option>Operator</option></select></label>
+<main id="operationsPage">
+<section class="panel report-filter-panel">
+  <div class="section-head"><h2 id="labourReportHeading">Labour performance</h2><div class="report-actions">
+    <button id="openPayrollIssues" type="button" aria-haspopup="dialog" hidden>Payroll Issues</button>
+    <button id="openEfficiency" class="primary" type="button" disabled>Labour Efficiency →</button>
+  </div></div>
+  <div class="report-controls">
+    <div class="report-period">
+      <fieldset class="month-picker"><legend>Report month</legend><div><select id="monthName" aria-label="Report month name" required></select><input id="monthYear" type="number" min="1900" max="9999" step="1" inputmode="numeric" aria-label="Report month year" required></div></fieldset>
+    </div>
+    <div class="controls" id="reportFilters" hidden>
+      <label>Department<select id="account"><option value="">All departments</option></select></label>
+      <label class="customer-context">Customer<select id="customerFilter" disabled><option value="">Select a department</option></select></label>
+      <label id="queryField">Search operations<input id="query" type="search" placeholder="Vehicle, tally, EPF or reference"></label>
+    </div>
+  </div>
+  <p id="sharedStatus" class="muted" role="status"></p>
 </section>
-<div class="report-band"><h2>Labour Productivity Overview</h2><time data-report-month></time></div>
-<section id="metrics" class="metrics" aria-label="Report totals"></section>
-<div class="report-grid">
-<section><h2>Monthly Labour Utilisation Trend</h2><p class="report-note"><small>Recorded day hours ÷ paid day hours for assigned employees with known hours.</small></p><div id="trend"></div></section>
-<section><h2>Month-on-Month Comparison</h2><div class="scroll"><table class="report-pair" id="comparison"></table></div></section>
-</div>
-<div class="report-band"><h2>Monthly Labour by Activity</h2><time data-report-month></time></div>
-<div class="report-grid">
-<section><h2>Hours by Activity</h2><div class="legend"><span><b>■</b> Regular hours</span><span><b class="ot">■</b> Overtime</span></div><div id="activity-hours"></div></section>
-<section><h2>Hours vs Standard</h2><div id="variance"></div><p class="report-note"><small>Activity targets are required to calculate the difference between recorded and standard hours.</small></p></section>
-</div>
-<section id="activity-performance"><h2>Activity Performance</h2><div class="scroll"><table class="report-pair" id="activities"></table></div><p class="report-note"><small>Operations count each vehicle event once. The data source tracks loading and unloading.</small></p></section>
-<section><h2>Employee detail</h2><p class="report-note"><small>Idle hours = monthly paid hours less recorded loading and unloading day hours, minimum zero. OT is separate. Filtered views show time outside that selection as unallocated. Counts are vehicle operations per employee. Costs use the selected month's payroll and recorded operations. Overlapping assignments are counted as logged.</small></p>
-<div class="scroll" tabindex="0" aria-label="Employee detail table"><table><thead id="head"></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
-<footer><button id="download" type="button" disabled>Download Excel</button></footer>
+<div class="metrics" id="metrics" hidden aria-label="Imported operations"></div>
+<p id="combinedCostCoverage" role="status" hidden></p>
+<section class="panel department-summary" id="departmentSummary" hidden aria-labelledby="departmentSummaryHeading">
+  <div class="section-head"><h2 id="departmentSummaryHeading">Department summary</h2><button type="button" id="openDepartmentReport">Open report →</button></div>
+  <p id="departmentBrief" aria-live="polite"></p>
 </section>
-<section><h2>Day hours vs idle hours · top 10 by recorded day hours</h2><small><span class="day">■ Recorded day hours</span> · <span style="color:#496786">■ Idle / unallocated hours</span></small><div id="chart"></div></section>
+<div class="direction-reports" id="workload" hidden>
+  <section class="panel direction-report unloading-report" aria-labelledby="unloadingReportTitle">
+    <div class="direction-heading"><h2 id="unloadingReportTitle">Unloading Report</h2><p id="unloadingSummary"></p></div>
+    <div class="direction-body">
+    <div class="direction-chart-heading"><span>Vehicle Type</span><span>Vehicle Count</span></div><div id="unloadingChart"></div>
+    </div>
+  </section>
+  <section class="panel direction-report loading-report" aria-labelledby="loadingReportTitle">
+    <div class="direction-heading"><h2 id="loadingReportTitle">Loading Report</h2><p id="loadingSummary"></p></div>
+    <div class="direction-body">
+    <div class="direction-chart-heading"><span>Vehicle Type</span><span>Vehicle Count</span></div><div id="loadingChart"></div>
+    </div>
+  </section>
 </div>
+<section id="crewPayroll" aria-labelledby="crewPayrollTitle" hidden>
+  <div class="section-head"><h2 id="crewPayrollTitle">Crew Payroll</h2><span id="crewPayrollMonth" class="muted"></span></div>
+  <p id="crewPayrollStatus" class="muted" role="status"></p>
+  <div class="direction-reports">
+    <section class="panel direction-report unloading-report" aria-labelledby="unloadingPayrollTitle">
+      <div class="direction-heading"><h3 id="unloadingPayrollTitle">Unloading Crew Payroll</h3></div>
+      <div class="direction-body">
+        <div class="scroll employee-cost-table" tabindex="0" aria-label="Unloading crew hours and costs">
+          <table><thead><tr><th scope="col">Role</th><th scope="col">Crew</th><th scope="col">Day hours</th><th scope="col">OT hours</th><th scope="col">Total hours</th><th scope="col">Day cost (LKR)</th><th scope="col">OT cost (LKR)</th><th scope="col">Total cost (LKR)</th></tr></thead>
+          <tbody id="unloadingPayrollRows"></tbody><tfoot id="unloadingPayrollTotal"></tfoot></table>
+        </div>
+      </div>
+    </section>
+    <section class="panel direction-report loading-report" aria-labelledby="loadingPayrollTitle">
+      <div class="direction-heading"><h3 id="loadingPayrollTitle">Loading Crew Payroll</h3></div>
+      <div class="direction-body">
+        <div class="scroll employee-cost-table" tabindex="0" aria-label="Loading crew hours and costs">
+          <table><thead><tr><th scope="col">Role</th><th scope="col">Crew</th><th scope="col">Day hours</th><th scope="col">OT hours</th><th scope="col">Total hours</th><th scope="col">Day cost (LKR)</th><th scope="col">OT cost (LKR)</th><th scope="col">Total cost (LKR)</th></tr></thead>
+          <tbody id="loadingPayrollRows"></tbody><tfoot id="loadingPayrollTotal"></tfoot></table>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+<section class="panel" id="ratePanel" hidden>
+  <h2>Manpower agent rates</h2>
+  <p class="muted">LKR per operation for the selected report month. Both applies the entered rate to Loading and Unloading.</p>
+  <form class="controls" id="rateForm">
+    <label>Manpower agent<select id="rateAgent" required></select></label>
+    <label>Vehicle type<select id="rateVehicle" required></select></label>
+    <label>Operation<select id="rateDirection"><option value="loading">Loading</option><option value="unloading">Unloading</option><option value="both">Both (Loading + Unloading)</option></select></label>
+    <label>Rate applies to<select id="rateScope">
+      <option value="default">Default · All accounts</option>
+      <option value="department">Selected department</option>
+      <option value="customer">Selected customer</option>
+    </select></label>
+    <label>Rate (LKR)<input id="rateAmount" type="number" min="0" step=".01" required></label>
+    <button class="primary" type="submit">Save rate</button>
+  </form>
+  <p id="rateScopeLabel" class="muted"></p>
+  <p id="rateStatus" role="status"></p>
+</section>
+<section id="manpowerBreakdown" class="panel manpower-breakdown" aria-labelledby="manpowerBreakdownTitle" hidden>
+  <aside class="manpower-defaults" aria-labelledby="manpowerDefaultTitle">
+    <h3 id="manpowerDefaultTitle">Default Loading &amp; Unloading Rates</h3>
+    <p id="manpowerDefaultContext" class="muted"></p>
+    <div id="manpowerDefaultRates"></div>
+  </aside>
+  <div>
+    <h2 id="manpowerBreakdownTitle">Department Loading &amp; Unloading Cost</h2>
+    <p id="manpowerBreakdownStatus" class="muted" role="status"></p>
+    <div class="scroll" id="manpowerBreakdownTable" tabindex="0" aria-label="Manpower cost by department and vehicle type" hidden>
+      <table><thead><tr><th scope="col">Department</th><th scope="col">Lorry</th><th scope="col">20GP</th><th scope="col">40HC / 40GP</th><th scope="col">Loading Cost</th><th scope="col">Unloading Cost</th><th scope="col">Total Cost</th></tr></thead>
+        <tbody id="manpowerDepartmentRows"></tbody>
+        <tfoot id="manpowerDepartmentTotal"></tfoot>
+      </table>
+    </div>
+  </div>
+
+</section>
+<section class="panel" id="register" hidden>
+  <h2 id="registerTitle">Tally Register</h2>
+  <p id="manpowerReportTotal" class="muted" role="status"></p>
+  <p id="matchCount" class="muted" aria-live="polite"></p>
+  <div class="scroll" tabindex="0" aria-label="Operations table"><table>
+    <thead><tr><th scope="col">Tally #</th><th scope="col">Department</th><th scope="col">Customer</th><th scope="col">Operation</th><th scope="col">Vehicle type</th><th scope="col">Agency</th><th scope="col">Start</th><th id="manpowerRateColumn" scope="col" hidden>Cost (LKR)</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <div class="controls"><button id="previous" type="button">Previous</button><button id="next" type="button">Next</button></div>
+</section>
+<section class="panel" id="importPanel">
+  <h2>Import Labour Working Summary</h2>
+  <p class="muted">Select the month before importing. Payroll admins save matching operations to the shared report. Replacing a saved month requires confirmation.</p>
+  <form class="controls" id="importForm"><fieldset class="month-picker"><legend>Upload month</legend><div><select id="uploadMonthName" aria-label="Upload month name" required></select><input id="uploadMonthYear" type="number" min="1900" max="9999" step="1" inputmode="numeric" aria-label="Upload month year" required></div></fieldset><label>Excel workbook<input id="workbook" type="file" accept=".xlsx" required></label><button id="importButton" class="primary">Upload workbook</button></form>
+  <p id="importStatus" role="status"></p>
+  <p id="lastUpload" class="muted">No shared upload for this month.</p>
+  <details id="issues" hidden><summary>Import issues</summary><ul id="issueList"></ul></details>
+  <button id="saveMonth" type="button" hidden>Retry shared save</button>
+</section>
 </main>
+<dialog id="operation" aria-labelledby="operationTitle"><form method="dialog"><button>Close</button></form><h2 id="operationTitle"></h2><dl id="detail"></dl></dialog>
+<dialog id="payrollIssuesDialog" aria-labelledby="payrollIssuesTitle">
+  <div class="section-head">
+    <h2 id="payrollIssuesTitle">Payroll Issues</h2>
+    <div class="report-actions"><button id="downloadPayrollIssues" type="button" class="primary" disabled>Download Excel</button><form method="dialog"><button>Close</button></form></div>
+  </div>
+  <p id="payrollIssueSummary" class="muted" role="status"></p>
+  <div id="payrollIssueTable" class="scroll" tabindex="0" aria-label="Payroll issues by operation" hidden>
+    <table><thead id="payrollIssueHead"></thead><tbody id="payrollIssueRows"></tbody></table>
+  </div>
+  <p id="payrollIssueStatus" role="status"></p>
+</dialog>
+<dialog id="departmentReport" aria-labelledby="departmentReportTitle">
+  <div class="section-head"><h2 id="departmentReportTitle">Department Report</h2><form method="dialog"><button>Close</button></form></div>
+  <p class="muted" id="departmentReportScope"></p>
+  <div class="department-narrative" id="departmentNarrative"></div>
+  <button id="readDepartmentReport" type="button" class="primary">Listen to summary</button>
+  <p id="departmentVoiceStatus" class="muted" role="status"></p>
+</dialog>
+<main id="efficiency" class="efficiency" aria-label="Labour Efficiency" hidden>
+  <div class="efficiency-actions"><button id="toggleIdleHours" type="button" hidden>Idle Hours Analysis</button></div>
+  <p id="efficiencyStatus" class="muted" role="status"></p>
+  <section id="idleSummary" class="labour-trend idle-summary" aria-labelledby="idleTitle" hidden>
+    <div class="idle-summary-layout">
+      <div>
+        <h2 id="idleTitle">Monthly Idle Hours by Role</h2>
+        <p class="muted">Idle hours start from payroll hours minus recorded Day hours. Role deductions remove non-idle time from that balance.</p>
+        <div id="idleChart" class="idle-chart"></div>
+        <div class="idle-ring-legend" aria-label="Photo ring colors"><span class="efficiency-day">Day</span><span class="efficiency-ot">OT</span><span class="idle-value">Idle</span></div>
+      </div>
+      <form id="idleAdjustments" class="idle-adjustments" aria-labelledby="idleAdjustmentTitle">
+        <h3 id="idleAdjustmentTitle">Monthly Idle Deduction</h3>
+        <label>Supervisor <input name="supervisors" type="number" min="0" step="any" required></label>
+        <label>Tally Clerk <input name="clerks" type="number" min="0" step="any" required></label>
+        <label>Operator <input name="operators" type="number" min="0" step="any" required></label>
+        <button type="submit">Apply Hours</button>
+        <p id="idleAdjustmentStatus" role="status"></p>
+      </form>
+    </div>
+  </section>
+  <div id="efficiencyTrends" class="labour-trends">
+  <section class="labour-trend" aria-labelledby="labourCostTrendTitle">
+    <div class="section-head">
+      <h2 id="labourCostTrendTitle">Weekly Labour Cost by Role</h2>
+      <div id="labourCostTrendMetric" class="trend-metrics" role="group" aria-label="Cost to show">
+        <button type="button" data-metric="total" aria-pressed="true">Total</button>
+        <button type="button" data-metric="day" aria-pressed="false">Day</button>
+        <button type="button" data-metric="ot" aria-pressed="false">OT</button>
+      </div>
+    </div>
+    <div id="labourCostTrendLegend" class="labour-trend-legend"></div>
+    <div id="labourCostTrendChart" class="labour-trend-chart"></div>
+    <p id="labourCostTrendDetail" class="labour-trend-detail" aria-live="polite"></p>
+  </section>
+  <section class="labour-trend" aria-labelledby="labourTrendTitle">
+    <div class="section-head">
+      <h2 id="labourTrendTitle">Weekly Worked Hours by Role</h2>
+      <div id="labourTrendMetric" class="trend-metrics" role="group" aria-label="Hours to show">
+        <button type="button" data-metric="total" aria-pressed="true">Total</button>
+        <button type="button" data-metric="day" aria-pressed="false">Day</button>
+        <button type="button" data-metric="ot" aria-pressed="false">OT</button>
+      </div>
+    </div>
+    <div id="labourTrendLegend" class="labour-trend-legend"></div>
+    <div id="labourTrendChart" class="labour-trend-chart"></div>
+    <p id="labourTrendDetail" class="labour-trend-detail" aria-live="polite"></p>
+  </section>
+  </div>
+  <div id="efficiencyGroups" class="efficiency-groups"></div>
+</main>
+<dialog id="employee" class="employee" aria-labelledby="employeeTitle">
+  <div class="section-head"><h2 id="employeeTitle">Employee profile</h2><form method="dialog"><button>Close</button></form></div>
+  <div class="portrait-ring"><img id="employeePhoto" alt="Employee photo" hidden><span id="employeePlaceholder" class="default-portrait" aria-hidden="true"></span></div>
+  <div id="profileHours" class="profile-hours"><span id="profileDay" class="efficiency-day"></span><span id="profileOt" class="efficiency-ot"></span></div>
+  <h3 id="employeeName"></h3><p id="employeeEpf"></p>
+  <dl id="employeeNumbers"></dl>
+  <form id="photoForm" hidden><label>Employee photo<input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">Save photo</button><p id="photoStatus" role="status"></p></form>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./jszip.min.js"></script>
-<script src="./labour-report.js?v=monthly-overview"></script>
+<script src="./excel-workbook.js?v=payroll-issues-navy"></script>
+<script src="./labour-import.js"></script>
+<script src="./labour-shared.js?v=rate-scopes"></script>
+<script src="./labour-efficiency.js?v=agency-rate-resolver"></script>
+<script src="./labour-register.js?v=labour-department-grand-total"></script>
 </body>
 </html>

@@ -1,5 +1,13 @@
 'use strict';
 
+const labourAgencyRateKey = ({agent,vehicleType,direction,department='',customer=''}) =>
+  JSON.stringify([agent,vehicleType,direction,department??'',customer??'']);
+
+function resolveLabourAgencyRate(rates, row) {
+  const lookup = (department,customer)=>rates.get(labourAgencyRateKey({...row,department,customer}));
+  return lookup(row.account,row.customer) ?? lookup(row.account,'') ?? lookup('','');
+}
+
 function summariseLabourEmployees(operations) {
   const employees = new Map();
   for (const row of operations) {
