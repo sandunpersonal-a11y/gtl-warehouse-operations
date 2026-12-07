@@ -33,9 +33,11 @@ function parseLabourSheet(rows) {
     const match = /^(.+?)[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(AM|PM)?$/i.exec(value);
     const [, dateText, hours, minutes, seconds = '0', meridiem] = match ?? [null,value,'0','0'];
     const yearFirst = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(dateText);
-    const dayFirst = /^(\d{1,2})[-/ ](\d{1,2}|[A-Za-z]{3})[-/ ](\d{4})$/.exec(dateText);
+    const dayFirst = /^(\d{1,2})[-/ ](\d{1,2}|[A-Za-z]{3})[-/ ](\d{4}|\d{2})$/.exec(dateText);
     if (!yearFirst && !dayFirst) return null;
-    const [year, month, day] = yearFirst ? yearFirst.slice(1) : dayFirst.slice(1).reverse();
+    const [yearText, month, day] = yearFirst ? yearFirst.slice(1) : dayFirst.slice(1).reverse();
+    // Match Excel's default two-digit year cutoff.
+    const year = yearText.length===2 ? Number(yearText)+(Number(yearText)<30?2000:1900) : Number(yearText);
     const monthIndex = /^\d+$/.test(month) ? +month-1 :
       ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(month.toLowerCase());
     const hour = Number(hours);
