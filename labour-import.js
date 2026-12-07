@@ -27,16 +27,23 @@ function parseLabourSheet(rows) {
   }
 
   function timestamp(value) {
-    const numeric = /^\d{5}(?:\.\d+)?$/.test(value);
+    const numeric = /^(?:\d{5,7}(?:\.\d+)?|\d+(?:\.\d+)?e[+-]?\d{1,2})$/i.test(value) &&
+      Number(value)>=1 && Number(value)<2958466;
     if (numeric) return new Date(Date.UTC(1899, 11, 30) + Math.round(Number(value) * 86400) * 1000).toISOString().slice(0, 19);
-    const match = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i.exec(value);
-    if (!match) return null;
-    const [, day, month, year, hours, minutes, seconds = '0', meridiem] = match;
-    const monthIndex = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(month.toLowerCase());
-    const pm = meridiem.toUpperCase() === 'PM';
-    if (monthIndex < 0 || +hours > 12 || (+hours === 0 && pm) || +minutes > 59 || +seconds > 59) return null;
-    const date = new Date(Date.UTC(+year, monthIndex, +day, +hours % 12 + (pm ? 12 : 0), +minutes, +seconds));
-    return date.getUTCDate() === +day ? date.toISOString().slice(0, 19) : null;
+    const match = /^(.+?)[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(AM|PM)?$/i.exec(value);
+    const [, dateText, hours, minutes, seconds = '0', meridiem] = match ?? [null,value,'0','0'];
+    const yearFirst = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(dateText);
+    const dayFirst = /^(\d{1,2})[-/ ](\d{1,2}|[A-Za-z]{3})[-/ ](\d{4})$/.exec(dateText);
+    if (!yearFirst && !dayFirst) return null;
+    const [year, month, day] = yearFirst ? yearFirst.slice(1) : dayFirst.slice(1).reverse();
+    const monthIndex = /^\d+$/.test(month) ? +month-1 :
+      ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(month.toLowerCase());
+    const hour = Number(hours);
+    if (+year<1900 || monthIndex<0 || monthIndex>11 || +minutes>59 || +seconds>59 ||
+      (meridiem ? hour>12 || (hour===0 && meridiem.toUpperCase()==='PM') : hour>23)) return null;
+    const clockHour = meridiem ? hour%12+(meridiem.toUpperCase()==='PM'?12:0) : hour;
+    const date = new Date(Date.UTC(+year,monthIndex,+day,clockHour,+minutes,+seconds));
+    return date.getUTCMonth()===monthIndex && date.getUTCDate()===+day ? date.toISOString().slice(0,19) : null;
   }
 
   const operations = new Map();
@@ -48,11 +55,11 @@ function parseLabourSheet(rows) {
     if (!row.some(cleanLabourValue)) return;
     const [tally, customer, account, reference, direction, rawStart, rawEnd, operators, clerks, supervisors,
       heads, contract, agentValue, manHours, container, vehicle, shift, vehicleType] = columns.map((_, i) => cleanLabourValue(row[i]));
-    const start = timestamp(rawStart);
     const end = timestamp(rawEnd);
+    const start = rawStart ? timestamp(rawStart) : end && end.slice(0,10)+'T00:00:00';
     if (!/^\d+$/.test(tally) || !customer || !account || !/^(loading|unloading)$/i.test(direction) || !start || !end || end < start) {
-      const reason = !start ? 'Start time is missing or invalid'
-        : !end ? 'Finish time is missing or invalid'
+      const reason = !start ? (rawStart ? 'Invalid Start time ('+rawStart+')' : 'Start time is missing')
+        : !end ? (rawEnd ? 'Invalid Finish time ('+rawEnd+')' : 'Finish time is missing')
         : end < start ? 'Finish time is before start time'
         : 'Missing or invalid Tally #, customer, department or operation type';
       issues.push({line, tally, reason});
