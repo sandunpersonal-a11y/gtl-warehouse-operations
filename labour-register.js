@@ -400,8 +400,10 @@
       ['Operation',row.direction], ['Start · Sri Lanka',row.start.replace('T',' ')],
       ['Finish · Sri Lanka',row.end.replace('T',' ')], ['Vehicle type',labourVehicleLabel(row.vehicleType)],
       ['Vehicle',row.vehicle], ['Container',row.container], ['Agency',row.agent],
-      ['Supervisor EPF',row.supervisors.join(', ')], ['Tally Clerk EPF',row.clerks.join(', ')],
-      ['Operator EPF',row.operators.join(', ')], ['GTL heads',row.heads], ['Recorded man-hours',row.manHours], ['Shift',row.shift]
+      ['Supervisor EPF',row.supervisors.join(', ') || 'No supervisor assigned'],
+      ['Tally Clerk EPF',row.clerks.join(', ') || 'No tally clerk assigned'],
+      ['Operator EPF',row.operators.join(', ') || 'No operators assigned'],
+      ['GTL heads',row.heads], ['Recorded man-hours',row.manHours], ['Shift',row.shift]
     ];
     el('detail').replaceChildren(...details.flatMap(([label,value]) => [make('dt',label),make('dd',value || '—')]));
     el('operation').showModal();
@@ -554,7 +556,7 @@
     return operations.flatMap(operation=>{
       const issues = [];
       for (const [label,field] of issueCrewRoles) {
-        const epfs = new Set((operation[field]??[]).map(normalizeIssueEpf).filter(epf=>epf && epf!=='0'));
+        const epfs = labourCrewEpfs(operation[field]??[]);
         for (const epf of epfs) {
           const person = people.get(epf);
           const validRegular = priced(person?.regularPay) || priced(person?.basic) && priced(person?.allowance);
@@ -680,7 +682,9 @@
   function showMonth(month, rows, nextRates) {
     reportMonth = month;
     rates = nextRates;
-    operations = rows.map(row=>({...row,vehicleType:labourVehicleCategory(row.vehicleType)}))
+    operations = rows.map(row=>({...row,vehicleType:labourVehicleCategory(row.vehicleType),
+      supervisors:labourCrewEpfs(row.supervisors??[]),clerks:labourCrewEpfs(row.clerks??[]),
+      operators:labourCrewEpfs(row.operators??[])}))
       .sort((a,b)=>b.start.localeCompare(a.start));
     page = 0;
     el('query').value = '';
@@ -727,6 +731,7 @@
         if (version!==loadVersion) return;
         if (latest.data?.month && latest.data.month!==month) {
           setMonth('month',latest.data.month);
+          setMonth('uploadMonth',latest.data.month);
           await openMonth();
           return;
         }
@@ -762,8 +767,15 @@
       el('issueList').replaceChildren(...result.issues.map(issue =>
         make('li','Row '+issue.line+(issue.tally?' · Tally '+issue.tally:'')+' · '+issue.reason)));
       el('issues').hidden = !result.issues.length;
-      el('issues').open = false;
+      el('issues').open = !rows.length && Boolean(result.issues.length);
       el('importStatus').textContent = month+' · '+rows.length+' accepted · '+(result.operations.length-rows.length)+' from other months · '+result.duplicates+' duplicates skipped · '+result.issues.length+' workbook rows need review';
+      if (!rows.length) {
+        const workbookMonths = [...new Set(result.operations.map(row=>row.start.slice(0,7)))].sort();
+        el('importStatus').textContent += workbookMonths.length
+          ? ' · Workbook months: '+workbookMonths.join(', ')+'. Select the matching upload month and retry.'
+          : ' · No valid operations found. Review the import issues.';
+        return;
+      }
       localMonths.set(month,{operations:rows,rates:new Map()});
       setMonth('month',month);
       await openMonth();
@@ -799,6 +811,9 @@
       if (!saved.data) throw new Error('The shared month changed. Review it and try again.');
       if (pending===snapshot) pending = null;
       localMonths.delete(snapshot.month);
+      if (window.parent!==window) {
+        window.parent.postMessage({type:'gtl-labour-month-saved',month:snapshot.month},location.origin);
+      }
       el('saveMonth').hidden = !pending;
       el('importStatus').textContent = 'Shared month saved · '+snapshot.month+' · '+sriLankaTime.format(new Date(values.updated_at))+' (Sri Lanka)';
       if (selectedMonth('month')===snapshot.month) await openMonth();
@@ -1513,7 +1528,10 @@
   });
   for (const id of ['monthName','monthYear']) {
     el(id).addEventListener('change',()=>{
-      if (selectedMonth('month')) void openMonth();
+      const month = selectedMonth('month');
+      if (!month) return;
+      setMonth('uploadMonth',month);
+      void openMonth();
     });
   }
   const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit'}).formatToParts();
@@ -1523,7 +1541,10 @@
     setMonth(id,currentMonth);
   }
   const hasRequestedMonth = /^(?:19|[2-9]\d)\d{2}-(?:0[1-9]|1[0-2])$/.test(requestedMonth??'');
-  if (hasRequestedMonth) setMonth('month',requestedMonth);
+  if (hasRequestedMonth) {
+    setMonth('month',requestedMonth);
+    setMonth('uploadMonth',requestedMonth);
+  }
   void openMonth(!hasRequestedMonth);
   for (const id of ['query','account','customerFilter']) {
     el(id).addEventListener(id === 'query' ? 'input' : 'change',() => {

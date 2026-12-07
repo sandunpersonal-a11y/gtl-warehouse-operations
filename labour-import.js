@@ -2,6 +2,11 @@
 
 const cleanLabourValue = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 
+function labourCrewEpfs(values) {
+  return [...new Set(values.map(value=>cleanLabourValue(value).replace(/^0+(?=\d)/,''))
+    .filter(epf=>epf && epf!=='0'))];
+}
+
 function labourVehicleCategory(value) {
   const type = cleanLabourValue(value).toUpperCase();
   if (type==='INT' || type==='INTERNAL TRANSFER') return 'INT';
@@ -54,7 +59,7 @@ function parseLabourSheet(rows) {
       return;
     }
     const agent = /^(?:0|n\/a|[-.])$/i.test(agentValue) ? '' : agentValue.toUpperCase();
-    const epfs = value => [...new Set(value.split(/[,;\s]+/).filter(id => id && id !== '0'))];
+    const epfs = value => labourCrewEpfs(value.split(/[,;\s]+/));
     const record = {tally, customer, account, reference, direction:direction.toLowerCase(), start, end,
       operators:epfs(operators), clerks:epfs(clerks), supervisors:epfs(supervisors), heads, contract, agent,
       manHours, container, vehicle, shift, vehicleType:labourVehicleCategory(vehicleType)};

@@ -13,8 +13,7 @@ function summariseLabourEmployees(operations) {
   for (const row of operations) {
     const people = new Map();
     for (const [role, ids] of [['Supervisor',row.supervisors],['Tally Clerk',row.clerks],['Operator',row.operators]]) {
-      for (const id of ids) {
-        const epf = id.replace(/^0+(?=\d)/,'');
+      for (const epf of labourCrewEpfs(ids??[])) {
         if (/^[1-9]\d*$/.test(epf) && !people.has(epf)) people.set(epf,role);
       }
     }

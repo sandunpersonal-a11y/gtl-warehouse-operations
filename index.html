@@ -1874,7 +1874,7 @@ const circuitLabourMonths = new Map();
 let circuitLabourOwner;
 window.addEventListener('message',event=>{
   if(event.origin!==location.origin || event.source!==manpowerFrame.contentWindow ||
-    event.data?.type!=='gtl-manpower-rates-saved') return;
+    !['gtl-manpower-rates-saved','gtl-labour-month-saved'].includes(event.data?.type)) return;
   circuitLabourMonths.delete(event.data.month);
   document.dispatchEvent(new Event('dashboard-cost-review-update'));
 });
